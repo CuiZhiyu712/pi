@@ -1,0 +1,7 @@
+{
+  "upstream": "mlflow/mlflow",
+  "release": "v3.18.0",
+  "commit": "ba41106d110b67096384da12b6b85473457598db",
+  "releaseUrl": "https://github.com/mlflow/mlflow/releases/tag/v3.18.0",
+  "licenseFile": "docs/upstream/LICENSE.mlflow"
+}

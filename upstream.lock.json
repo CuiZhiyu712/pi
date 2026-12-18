@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "auditedOn": "2026-11-30",
+  "timezone": "Asia/Shanghai",
+  "upstream": "https://github.com/earendil-works/pi.git",
+  "fork": "https://github.com/CuiZhiyu712/pi.git",
+  "forkVerified": true,
+  "ref": "main",
+  "commit": "3ba5859f119188e01c1442c4bdb82aa45af37465",
+  "codingAgentPackageVersion": "1.7.0",
+  "license": "MIT",
+  "localCheckoutReady": true,
+  "localBranch": "personal/v1",
+  "runtimeVerified": false,
+  "launcherVerified": true,
+  "tuiStartupVerified": true,
+  "providerCallVerified": true,
+  "verifiedProvider": "deepseek",
+  "verifiedModel": "deepseek-flash",
+  "webInterfaceImplemented": true,
+  "webBrowserInteractionVerified": false,
+  "selectedPatches": [
+    {
+      "id": "12708-concurrent-prompt",
+      "upstreamCommit": "c0b022eb17ddb03ac26adc3772055e1c9840826e",
+      "pullRequest": "https://github.com/earendil-works/pi/pull/12708",
+      "appliedOn": "2026-12-01",
+      "application": "selective working-tree patch; base commit unchanged",
+      "sourceFiles": [
+        "packages/coding-agent/src/core/agent-session.ts",
+        "packages/coding-agent/docs/sdk.md"
+      ],
+      "testFile": "packages/coding-agent/test/suite/agent-session-prompt.test.ts",
+      "changelogOmitted": "local branch personal/v1 is not main"
+    }
+  ],
+  "modelData": {
+    "source": "official catalog/generate.ts --strict --data-only (live public catalogs)",
+    "generatedAt": "2026-11-30T11:01:42.998Z",
+    "manifestSHA256": "8e195a9e41754ee07b7f43d160f6536b016ab8d86ca431d9e4be4ac24f5c1289"
+  }
+}

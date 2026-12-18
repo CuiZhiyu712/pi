@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "upstream": "https://github.com/HumanSignal/label-studio",
+  "fork": "https://github.com/CuiZhiyu712/label-studio",
+  "release": "1.23.2",
+  "commit": "df96d79183156e556d91825d15fa7721f1145e1a",
+  "sourceCheckout": "D:/Python_Projects/Agent-platforms/label-studio",
+  "sourceCheckoutMode": "shallow filtered checkout at the fixed release commit",
+  "licenseSha256": "ca656b15c1e22468c7798df4356660755fb1ccd12d7ee0bade82bd65e3038e1b",
+  "noticeSha256": "c2878293b2b07a7d4513e6938fd73b0fbe2bb5f441b0dcb4f200f2e8cf87fcf7",
+  "licenseHashMethod": "SHA-256 of Git-normalized LF content",
+  "image": {
+    "repository": "registry-1.docker.io/heartexlabs/label-studio",
+    "canonicalRepository": "heartexlabs/label-studio",
+    "tag": "1.23.2",
+    "reference": "registry-1.docker.io/heartexlabs/label-studio:1.23.2@sha256:844f82c5b08de3f77a57c66f480e0036d3c76c6eff53699e8d47686613faa922",
+    "indexDigest": "sha256:afcc516a22775a39d0d66f4c2ddc95d01be3e3d3862b21fcf4f9de34b4ad4e12",
+    "linuxAmd64Digest": "sha256:844f82c5b08de3f77a57c66f480e0036d3c76c6eff53699e8d47686613faa922",
+    "platform": "linux/amd64"
+  },
+  "imageImportTool": {
+    "name": "Google go-containerregistry crane",
+    "version": "0.22.1",
+    "platform": "Windows_x86_64",
+    "archiveFileName": "go-containerregistry_Windows_x86_64.tar.gz",
+    "archiveUrl": "https://github.com/google/go-containerregistry/releases/download/v0.22.1/go-containerregistry_Windows_x86_64.tar.gz",
+    "archiveSha256": "0e073ea8192c3b8442ec8aaf44d53c1050a09084669fae3a6ceb0f2026cf8b21",
+    "license": "Apache-2.0",
+    "source": "https://github.com/google/go-containerregistry/tree/v0.22.1",
+    "licenseUrl": "https://github.com/google/go-containerregistry/blob/v0.22.1/LICENSE"
+  },
+  "deployment": {
+    "project": "personal-agent-label-studio",
+    "container": "personal-agent-label-studio",
+    "volume": "personal-agent-label-studio_data",
+    "hostIp": "127.0.0.1",
+    "hostPort": 8081,
+    "containerPort": 8080,
+    "memoryBytes": 2147483648,
+    "nanoCpus": 2000000000,
+    "profileRelativePath": ".personal-agent/agent/platforms/label-studio"
+  },
+  "docker": {
+    "endpoint": "npipe:////./pipe/dockerDesktopLinuxEngine",
+    "engineIdentity": "Docker Desktop|linux"
+  }
+}

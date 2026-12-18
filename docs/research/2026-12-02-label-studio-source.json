@@ -1,0 +1,137 @@
+{
+  "verifiedOn": "2026-12-02",
+  "repository": "HumanSignal/label-studio",
+  "release": "1.23.2",
+  "releaseTag": "refs/tags/1.23.2",
+  "commit": "df96d79183156e556d91825d15fa7721f1145e1a",
+  "commitVerification": {
+    "originFetched": "df96d79183156e556d91825d15fa7721f1145e1a",
+    "upstreamFetched": "df96d79183156e556d91825d15fa7721f1145e1a",
+    "releaseTagCommitMatches": true
+  },
+  "fork": "https://github.com/CuiZhiyu712/label-studio",
+  "upstream": "https://github.com/HumanSignal/label-studio",
+  "sourceCheckout": "D:/Python_Projects/Agent-platforms/label-studio",
+  "sourceBranch": "codex/personal-integration",
+  "sourceCheckoutMode": "shallow partial fetch (--depth=1 --filter=blob:none) with non-cone sparse checkout",
+  "sparsePathCount": 45,
+  "originFetchSucceeded": true,
+  "upstreamFetchSucceeded": true,
+  "ghCliAvailable": false,
+  "sourceModified": false,
+  "workingTreeClean": true,
+  "license": "Apache-2.0",
+  "licenseFiles": {
+    "LICENSE": {
+      "preserved": true,
+      "sha256CanonicalLF": "ca656b15c1e22468c7798df4356660755fb1ccd12d7ee0bade82bd65e3038e1b"
+    },
+    "NOTICE": {
+      "preserved": true,
+      "sha256CanonicalLF": "c2878293b2b07a7d4513e6938fd73b0fbe2bb5f441b0dcb4f200f2e8cf87fcf7"
+    }
+  },
+  "contractDocument": "docs/research/2026-12-02-label-studio-contract.md",
+  "adapterImplemented": true,
+  "runtimeIntegrated": true,
+  "deploymentAttempted": true,
+  "deployed": true,
+  "runtimeStatusSemantics": {
+    "adapterImplemented": "Personal Agent adapter/UI code exists; does not assert a successful real data roundtrip.",
+    "deployed": "Locked image is imported and the configured service is healthy; account/API identity and PAT setup are verified.",
+    "runtimeIntegrated": "A real adapter project/task/annotation write and readback roundtrip succeeds; true as of the fourth synthetic run. This does not assert GUI completion or full D2 closeout."
+  },
+  "runtimeVerifiedOn": "2026-12-03",
+  "runtimeEvidence": {
+    "initialEmptyProjectRun": {
+      "syntheticRunUUID": "cca8291d0f45445a9627a72bc914707f",
+      "operationId": "44cc06f9d4465bdb6d32aec3025f3d5fbf993e28abc8fa4641920baca0bfe3d6",
+      "datasetId": "3962cbc95b9f429aa10bf079c7139c89c0ba1b847ae88b7f1b13d635e813dc36",
+      "projectPostStatus": 201,
+      "projectId": 1,
+      "projectReadStatus": 200,
+      "projectTaskNumber": 0,
+      "projectOwnerMatchesTarget": true,
+      "firstTaskPageStatus": 404,
+      "taskImportPostSent": false,
+      "annotationPostSent": false,
+      "preparedTaskCount": 30,
+      "tasksClaimPresent": false
+    },
+    "imageImportedAndVerified": true,
+    "imagePlatform": "linux/amd64",
+    "repoDigest": "registry-1.docker.io/heartexlabs/label-studio@sha256:844f82c5b08de3f77a57c66f480e0036d3c76c6eff53699e8d47686613faa922",
+    "serviceState": "configured/healthy",
+    "whoamiUserId": 1,
+    "organizationId": 1,
+    "legacyApiTokensEnabled": false,
+    "patConfigured": true,
+    "emptyProjectFirstPage404Handling": {
+      "implemented": true,
+      "fauxTestsPassed": 22,
+      "specReview": "passed",
+      "qualityReview": "passed",
+      "restTestIndependentRuns": 2,
+      "restTestsPerRun": 22,
+      "targetedMlTestsPassed": 83,
+      "fullBuild": true,
+      "fullCheck": true
+    },
+    "latestDataRoundtrip": {
+      "syntheticRunUUID": "366bcf1608804bc28d82c18a30696877",
+      "operationId": "8fc8e4d9013e532452c83a377397ea8ca9c55012902c7daf5724fce1ef9cd9b9",
+      "datasetId": "fe5bf25fd4ce14592ba727af422cd95f310e7397335b05d3c563ef239123beab",
+      "projectId": 2,
+      "taskIds": [1, 2],
+      "annotationCount": 1,
+      "remoteReadbackVerified": true,
+      "repeatSyncAddedWrites": false,
+      "newAdapterInstanceRecoveryAddedWrites": false,
+      "annotationRowsBefore": { "annotated": 0, "unlabeled": 2 },
+      "annotationRowsAfter": { "annotated": 1, "unlabeled": 1 },
+      "referenceLabelsPreserved": true
+    },
+    "independentReadonlyTail": {
+      "reviewPassed": true,
+      "guardStubSelftestPassed": true,
+      "exitCode": 0,
+      "fixedProfile": true,
+      "httpStatuses": [200],
+      "requests": {
+        "refresh": 4,
+        "health": 3,
+        "identity": 3,
+        "project": 6,
+        "task": 3,
+        "annotation": 6
+      },
+      "remoteBusinessWritesSent": 0,
+      "blockedRequests": 0,
+      "nonAuthMutationAttempts": 0,
+      "freshAndRepeatAdapterReadbackMatched": true,
+      "annotationVersionReused": "9cec676b9c4f818f116b3dbdb852eae4bc158af0f39581de3cd5f27a5fb813d5"
+    },
+    "dataRoundtripVerified": true,
+    "browserGuiVerified": false,
+    "serviceStopIsolationVerified": true,
+    "serviceRestartPersistenceVerified": true,
+    "serviceRestartScope": "Same-container stop/start followed by independent GET readback of the existing project, tasks, and annotation; container recreation, host restart, and power-loss recovery were not tested.",
+    "containerRecreationHostRestartPowerLossRecoveryVerified": false,
+    "mainAcceptanceScriptExitCode": 1,
+    "mainAcceptanceScriptFailure": "Temporary acceptance script called missing getCounts helper; end-of-run adapter reread and aggregate counts were not persisted.",
+    "aggregateMappingAndBlockedCounts": "unknown",
+    "temporaryScriptHelperFixed": true,
+    "temporaryScriptHelperValidation": "1 file checked; 0 errors",
+    "fullScenarioRerun": false,
+    "newEmptyPiSessionJsonlPersistence": "Not claimed. One existing native JSONL with faux user/assistant text and header 01a23a70-597d-72b1-9238-cb54d9ac2c7e was observed. New empty session 01a23a70-90f5-72b1-9238-cb564c27310f was idle in a different recovery sidecar only. Pi lazily persists an empty session after first input."
+  },
+  "notes": [
+    "Public fetch of the user fork succeeded; gh CLI was unavailable and no GitHub credentials were read.",
+    "Source checkout did not install packages or run upstream installers; the separate local deployment uses the pinned official image without modifying the upstream source checkout.",
+    "The empty-project first-page 404 handling passed independent spec and quality review. Latest D2 targeted tests passed 83/83, full check and build passed, and REST 22/22 was independently rerun twice.",
+    "A fourth synthetic run verified project/task/annotation writes and remote readback, repeat sync without new writes, new adapter instance recovery without new writes, reference-label preservation, and chat/new-session assertions while Label Studio was stopped. runtimeIntegrated is true under the documented data-roundtrip semantics; GUI and full D2 closeout remain pending.",
+    "The temporary acceptance script exited 1 because getCounts was missing; its final adapter reread and aggregate mapping/blocked counts were not persisted. The helper was fixed in TEMP only; the full write scenario was not rerun. The current continuation is limited to authorized GET/auth-refresh work on existing data.",
+    "The prior qualified daemon pull was interrupted after about 20 minutes for an unknown reason; the subsequently implemented and executed host OCI import succeeded. Browser GUI remains unverified.",
+    "The pinned source defaults differ from current unversioned online import-limit documentation; see the contract document."
+  ]
+}

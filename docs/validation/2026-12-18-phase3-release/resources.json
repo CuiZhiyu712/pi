@@ -1,0 +1,28 @@
+{
+  "posts": [
+    "/api/resources",
+    "/api/resources",
+    "/api/resources",
+    "/api/prompt",
+    "/api/prompt",
+    "/api/approval",
+    "/api/prompt",
+    "/api/approval",
+    "/api/prompt",
+    "/api/approval",
+    "/api/resources",
+    "/api/resources"
+  ],
+  "checks": [
+    "initially disabled; cancelled enable makes no POST; manual activation starts resources",
+    "skill text delivered to local model without external tools",
+    "extension refused, then approved exactly once",
+    "MCP approved once; stdio closed and extension shutdown handler called",
+    "restart disabled the remaining skill, no model or external call repeated"
+  ],
+  "chrome": "159.0.8154.59",
+  "model_requests": 7,
+  "extension_calls": 1,
+  "mcp_calls": 1,
+  "pass": true
+}

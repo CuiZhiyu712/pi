@@ -1,0 +1,7 @@
+{
+  "upstream": "langfuse/langfuse",
+  "release": "v4.90.0",
+  "commit": "a8c2943ebbade8ee6a1edadda4764d0e122ad2a7",
+  "releaseUrl": "https://github.com/langfuse/langfuse/releases/tag/v4.90.0",
+  "licenseFile": "docs/upstream/LICENSE.langfuse"
+}

@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 2,
+  "fork": "https://github.com/CuiZhiyu712/opik",
+  "upstream": "https://github.com/comet-ml/opik",
+  "commit": "e74191da38197bbc47c24947736e99ed5c9de5f6",
+  "release": "2.3.9",
+  "branch": "codex/personal-integration",
+  "license": "Apache-2.0",
+  "sourceCheckout": "D:/Python_Projects/Agent-platforms/opik",
+  "sourceCheckoutMode": "shallow partial clone, sparse deployment/docker-compose, scripts, apps/opik-backend/src/main/java",
+  "composeProject": "personal-agent-opik",
+  "imageImportTool": {
+    "name": "Google go-containerregistry crane",
+    "version": "0.22.1",
+    "releaseUrl": "https://github.com/google/go-containerregistry/releases/tag/v0.22.1",
+    "archiveUrl": "https://github.com/google/go-containerregistry/releases/download/v0.22.1/go-containerregistry_Windows_x86_64.tar.gz",
+    "archiveSha256": "0e073ea8192c3b8442ec8aaf44d53c1050a09084669fae3a6ceb0f2026cf8b21",
+    "license": "Apache-2.0",
+    "use": "Temporary anonymous OCI pull fallback; downloaded to the system temp directory and not installed globally"
+  },
+  "configurationBlobs": {
+    "deployment/docker-compose/docker-compose.yaml": "c61ca59fb82bfbc48d125cbcd6be69d494819f68",
+    "deployment/docker-compose/nginx_default_local.conf": "a7965f4a693ff4d31faa314b225e9604b963a709",
+    "deployment/docker-compose/python-backend-docker.yaml": "8ae7410d571c95469d6e4b06335d239b49f57f86",
+    "deployment/docker-compose/python-backend-process.yaml": "2696d6258c516bb58fe92e365a5fcf2942b48168",
+    "deployment/docker-compose/clickhouse_config/additional_config.xml": "0b7aa4a9f7a9bf115a4dc655c336b9ebc89742f2",
+    "deployment/docker-compose/clickhouse_config/users.d/distributed_insert_queue.xml": "3301715ff886adabde5d2630a57de6c52c700759",
+    "deployment/docker-compose/clickhouse_config/users.d/enable_time_type.xml": "beaee9112f025383d5cfde5e36d4086c89b3ef81",
+    "LICENSE": "97fbc6c771a632f1c7980e0ad45bdc7a1eaa49b4"
+  },
+  "imageEvidence": "Registry manifests read on 2026-12-01; successful anonymous index-digest pulls and local RepoDigest checks on 2026-12-02 are recorded in DEPLOYMENT-STATUS.md. Pull evidence does not prove runtime health. Published images do not contain fork customizations.",
+  "images": [
+    {
+      "name": "ghcr.io/comet-ml/opik/opik-backend:2.3.9",
+      "indexDigest": "sha256:f55d23e54318026d5a8bb231480544d67fa4f091709d9de67f3c4f586a15c2fd",
+      "linuxAmd64Digest": "sha256:03409b5bb476d2c255d0ecdb23e66fbeb0a5ca3952dc3439f35db3daf58fe87e",
+      "services": ["backend"]
+    },
+    {
+      "name": "ghcr.io/comet-ml/opik/opik-frontend:2.3.9",
+      "indexDigest": "sha256:222e7ca24491f5c4c784e3b792617017a18bc0c3e12be1601692d99bea0bfedc",
+      "linuxAmd64Digest": "sha256:26f2cf445305b578a638b63b82b360c18858c0fbdb300d9f5727365aa733eeae",
+      "services": ["frontend"]
+    },
+    {
+      "name": "mysql:8.4.2",
+      "indexDigest": "sha256:ac80b6e09e5b12b4f9d5cd4f6425e43464247aa4ba4f6169da5daf59e5877f7d",
+      "linuxAmd64Digest": "sha256:cd8ec80bddd4d6da7e22763e79efc7c63da19c3503b1f90987320d0e6d5cedaa",
+      "services": ["mysql"]
+    },
+    {
+      "name": "redis:7.2.4-alpine3.19",
+      "indexDigest": "sha256:c8bb255c3559b3e458766db810aa7b3c7af1235b204cfdb304e79ff388fe1a5a",
+      "linuxAmd64Digest": "sha256:d16417b0a64f3a5d2acc1d5e1657e1bc8faec68d5f8c45b82fa87e81da6bbe9f",
+      "services": ["redis"]
+    },
+    {
+      "name": "clickhouse/clickhouse-server:26.3.62.3-alpine",
+      "indexDigest": "sha256:1d45e52080e6ed136a6377863046a0e53d69fb0418d799f12e23184ed6460c55",
+      "linuxAmd64Digest": "sha256:874bd5e04df7026d0f3146a1ec4a3b07dd01e3ddadfcaf8bf94c334ec9066857",
+      "services": ["clickhouse"]
+    },
+    {
+      "name": "zookeeper:3.9.7",
+      "indexDigest": "sha256:3b6f2194309c5db3314a1c3a27ac6698b3e1145679983782a9402510b8789086",
+      "linuxAmd64Digest": "sha256:cd25564e2ebfeb4ecc44a76fc2085dcb74332d4a4d87b586193ce6c0fca1a848",
+      "services": ["zookeeper"]
+    },
+    {
+      "name": "docker.io/cloudpirates/image-minio:RELEASE.2025-10-15T17-29-55Z-hardened",
+      "indexDigest": "sha256:8dc02a7e509336c8bbb67962086d691bdcde20a2c9327ed68e5081a681f6dbfc",
+      "linuxAmd64Digest": "sha256:c58d0a966e35539cbdd1d17f580e94c3103a3dfb468c0f5b3965e824fa607a8e",
+      "services": ["minio", "minio-init", "mc"]
+    },
+    {
+      "name": "alpine:3.23.3",
+      "indexDigest": "sha256:25109184c71bdad752c8312a8623239686a9a2071e8825f20acb8f2198c3f659",
+      "linuxAmd64Digest": "sha256:59855d3dceb3ae53991193bd03301e082b2a7faa56a514b03527ae0ec2ce3a95",
+      "services": ["clickhouse-init"]
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "posts": [
+    "/api/project",
+    "/api/prompt",
+    "/api/approval",
+    "/api/project/checks",
+    "/api/approval",
+    "/api/project/checks",
+    "/api/project/checks",
+    "/api/approval",
+    "/api/project/checks",
+    "/api/approval",
+    "/api/project/checks",
+    "/api/approval",
+    "/api/project/checks",
+    "/api/approval",
+    "/api/project/checks",
+    "/api/approval",
+    "/api/project/checks",
+    "/api/approval",
+    "/api/project/checks",
+    "/api/approval",
+    "/api/project/checks",
+    "/api/approval"
+  ],
+  "checks": [
+    "approved edit preserved user changes; approved check failed once",
+    "history confirmed original run IDs, approvals, edit and failure evidence",
+    "restart restored failed check and previous diff without repeating them",
+    "forced shutdown during approval recovered as interrupted without replay",
+    "eight refusals added; next and previous pages verified by 11 original run IDs"
+  ],
+  "chrome": "159.0.8154.59",
+  "model_requests": 2,
+  "command_executions": 1,
+  "pass": true
+}

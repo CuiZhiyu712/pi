@@ -1,0 +1,17 @@
+{
+	"name": "personal-agent",
+	"version": "0.1.0",
+	"private": true,
+	"license": "MIT",
+	"engines": { "node": ">=22.19.0" },
+	"type": "module",
+	"description": "Personal coding agent launcher powered by this Pi checkout",
+	"bin": { "personal-agent": "dist/cli.js" },
+	"scripts": {
+		"build": "tsc -p tsconfig.build.json && node ../../scripts/package-files.mjs executable dist/cli.js"
+	},
+	"dependencies": {
+		"@earendil-works/pi-coding-agent": "1.7.0",
+		"@earendil-works/pi-tui": "1.7.0"
+	}
+}

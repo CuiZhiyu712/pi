@@ -1,0 +1,7 @@
+{
+  "upstream": "HumanSignal/label-studio",
+  "release": "1.23.2",
+  "commit": "df96d79183156e556d91825d15fa7721f1145e1a",
+  "releaseUrl": "https://github.com/HumanSignal/label-studio/releases/tag/1.23.2",
+  "licenseFile": "docs/upstream/LICENSE.label-studio"
+}

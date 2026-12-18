@@ -500,6 +500,201 @@ describe("AgentSession prompt characterization", () => {
 		await promptPromise;
 	});
 
+	// Issue #12186: two prompts reaching an idle session in the same tick both started a run.
+	describe("concurrent prompts on an idle session", () => {
+		it.each(["followUp", "steer"] as const)(
+			"queues the second prompt as %s into the first run",
+			async (streamingBehavior) => {
+				const harness = await createHarness();
+				harnesses.push(harness);
+				harness.setResponses(
+					streamingBehavior === "followUp"
+						? [fauxAssistantMessage("one"), fauxAssistantMessage("two")]
+						: [fauxAssistantMessage("one")],
+				);
+				let agentStarts = 0;
+				harness.session.subscribe((event) => {
+					if (event.type === "agent_start") agentStarts++;
+				});
+				const verdicts: string[] = [];
+
+				await Promise.all([
+					harness.session.prompt("first", {
+						streamingBehavior,
+						preflightResult: (verdict) => verdicts.push(verdict),
+					}),
+					harness.session.prompt("second", {
+						streamingBehavior,
+						preflightResult: (verdict) => verdicts.push(verdict),
+					}),
+				]);
+
+				expect(verdicts.sort()).toEqual(["queued", "started"]);
+				expect(agentStarts).toBe(1);
+				expect(harness.eventsOfType("agent_settled")).toHaveLength(1);
+				expect(harness.session.pendingMessageCount).toBe(0);
+				expect(
+					harness
+						.eventsOfType("queue_update")
+						.some((event) =>
+							(streamingBehavior === "followUp" ? event.followUp : event.steering).includes("second"),
+						),
+				).toBe(true);
+				expect(
+					harness.session.messages
+						.filter((message) => message.role === "user" || message.role === "assistant")
+						.map(getMessageText),
+				).toEqual(
+					streamingBehavior === "followUp" ? ["first", "one", "second", "two"] : ["first", "second", "one"],
+				);
+				expect(harness.getPendingResponseCount()).toBe(0);
+			},
+		);
+
+		it("queues prompts released together from async input handlers", async () => {
+			let releaseInput = () => {};
+			const inputReleased = new Promise<void>((resolve) => {
+				releaseInput = resolve;
+			});
+			let heldInputs = 0;
+			let markBothHeld = () => {};
+			const bothHeld = new Promise<void>((resolve) => {
+				markBothHeld = resolve;
+			});
+			const harness = await createHarness({
+				extensionFactories: [
+					(pi) => {
+						pi.on("input", async () => {
+							if (++heldInputs === 2) markBothHeld();
+							await inputReleased;
+						});
+					},
+				],
+			});
+			harnesses.push(harness);
+			harness.setResponses([fauxAssistantMessage("one"), fauxAssistantMessage("two")]);
+			const verdicts: string[] = [];
+
+			const prompts = Promise.all([
+				harness.session.prompt("first", {
+					streamingBehavior: "followUp",
+					preflightResult: (verdict) => verdicts.push(verdict),
+				}),
+				harness.session.prompt("second", {
+					streamingBehavior: "followUp",
+					preflightResult: (verdict) => verdicts.push(verdict),
+				}),
+			]);
+			await bothHeld;
+			releaseInput();
+			await prompts;
+
+			expect(verdicts.sort()).toEqual(["queued", "started"]);
+			expect(harness.eventsOfType("agent_start")).toHaveLength(1);
+			expect(harness.eventsOfType("agent_settled")).toHaveLength(1);
+			expect(
+				harness.session.messages
+					.filter((message) => message.role === "user" || message.role === "assistant")
+					.map(getMessageText),
+			).toEqual(["first", "one", "second", "two"]);
+			expect(harness.getPendingResponseCount()).toBe(0);
+		});
+
+		it("rejects the second prompt without a streamingBehavior and keeps the first run", async () => {
+			const harness = await createHarness();
+			harnesses.push(harness);
+			harness.setResponses([fauxAssistantMessage("one")]);
+
+			const [first, second] = await Promise.allSettled([
+				harness.session.prompt("first"),
+				harness.session.prompt("second"),
+			]);
+
+			expect(first.status).toBe("fulfilled");
+			expect(second.status).toBe("rejected");
+			if (second.status !== "rejected") throw new Error("Expected second prompt to reject");
+			expect(second.reason).toEqual(
+				new Error(
+					"Agent is already processing. Specify streamingBehavior ('steer' or 'followUp') to queue the message.",
+				),
+			);
+			expect(harness.eventsOfType("agent_start")).toHaveLength(1);
+			expect(harness.eventsOfType("agent_settled")).toHaveLength(1);
+			expect(
+				harness.session.messages
+					.filter((message) => message.role === "user" || message.role === "assistant")
+					.map(getMessageText),
+			).toEqual(["first", "one"]);
+			expect(harness.session.isIdle).toBe(true);
+			expect(harness.getPendingResponseCount()).toBe(0);
+		});
+
+		// Issue #12186: a rejected peer must not settle the active run or consume nextTurn context.
+		it("preserves lifecycle and nextTurn messages while the first provider response is held", async () => {
+			const providerStarted = Promise.withResolvers<void>();
+			const releaseProvider = Promise.withResolvers<void>();
+			let beforeStarts = 0;
+			const harness = await createHarness({
+				extensionFactories: [
+					(pi) => {
+						pi.on("before_agent_start", () => {
+							beforeStarts++;
+						});
+					},
+				],
+			});
+			harnesses.push(harness);
+			const contexts: TranscriptContext[] = [];
+			harness.setResponses([
+				async (context) => {
+					contexts.push(context);
+					providerStarted.resolve();
+					await releaseProvider.promise;
+					return fauxAssistantMessage("one");
+				},
+				(context) => {
+					contexts.push(context);
+					return fauxAssistantMessage("three");
+				},
+			]);
+			await harness.session.sendCustomMessage(
+				{ customType: "aside", content: "initial context", display: true },
+				{ deliverAs: "nextTurn" },
+			);
+			const first = harness.session.prompt("first");
+			const second = harness.session.prompt("second").then(
+				() => ({ status: "fulfilled" as const }),
+				(error: unknown) => ({ status: "rejected" as const, error }),
+			);
+			try {
+				await providerStarted.promise;
+				const result = await second;
+				expect(result.status).toBe("rejected");
+				expect(beforeStarts).toBe(1);
+				expect(harness.eventsOfType("agent_start")).toHaveLength(1);
+				expect(harness.eventsOfType("agent_settled")).toHaveLength(0);
+				expect(harness.session.isStreaming).toBe(true);
+				expect(contexts[0].messages.map(getMessageText).filter((text) => text === "initial context")).toHaveLength(
+					1,
+				);
+				await harness.session.sendCustomMessage(
+					{ customType: "aside", content: "next run context", display: true },
+					{ deliverAs: "nextTurn" },
+				);
+			} finally {
+				releaseProvider.resolve();
+				await first;
+			}
+			expect(harness.eventsOfType("agent_settled")).toHaveLength(1);
+			expect(harness.session.messages.map(getMessageText)).not.toContain("next run context");
+			await harness.session.prompt("third");
+			expect(contexts[1].messages.map(getMessageText).filter((text) => text === "next run context")).toHaveLength(1);
+			expect(harness.eventsOfType("agent_start")).toHaveLength(2);
+			expect(harness.eventsOfType("agent_settled")).toHaveLength(2);
+			expect(harness.getPendingResponseCount()).toBe(0);
+		});
+	});
+
 	it("throws when prompted during manual compaction", async () => {
 		let markCompactionStarted = () => {};
 		const compactionStarted = new Promise<void>((resolve) => {

@@ -1,0 +1,84 @@
+{
+  "auditedOn": "2026-12-01",
+  "observedAtUTC": "2026-12-01T09:28:44.858693+00:00",
+  "source": "GitHub REST API",
+  "candidates": [
+    {
+      "repository": "mlflow/mlflow",
+      "url": "https://github.com/mlflow/mlflow",
+      "stars": 29040,
+      "license": "Apache-2.0",
+      "defaultBranch": "master",
+      "headCommit": "2cee6e48835a5aff8f866886ed192d078a8c9822",
+      "headDate": "2026-12-01T08:32:53Z",
+      "archived": false,
+      "description": "The open source AI engineering platform for agents, LLMs, and ML models. MLflow enables teams of all sizes to debug, evaluate, monitor, and optimize production-quality AI applications while controlling costs and managing access to models and data."
+    },
+    {
+      "repository": "HumanSignal/label-studio",
+      "url": "https://github.com/HumanSignal/label-studio",
+      "stars": 28799,
+      "license": "Apache-2.0",
+      "defaultBranch": "develop",
+      "headCommit": "65e776a5e203910a8ec26d9935253f956410e25e",
+      "headDate": "2026-12-01T08:59:45Z",
+      "archived": false,
+      "description": "Label Studio is a multi-type data labeling and annotation tool with standardized output format"
+    },
+    {
+      "repository": "langfuse/langfuse",
+      "url": "https://github.com/langfuse/langfuse",
+      "stars": 38046,
+      "license": "NOASSERTION",
+      "defaultBranch": "main",
+      "headCommit": "f5f478eddb5aec62472744442d1ed3c5aaae7892",
+      "headDate": "2026-12-01T09:06:47Z",
+      "archived": false,
+      "description": "🪢 Open source AI engineering platform: AI Gateway, agent observability, evals, and prompt/skill management, built on OpenTelemetry. One open platform for every AI call and every agent. Self-host or use Langfuse Cloud."
+    },
+    {
+      "repository": "comet-ml/opik",
+      "url": "https://github.com/comet-ml/opik",
+      "stars": 23533,
+      "license": "Apache-2.0",
+      "defaultBranch": "main",
+      "headCommit": "07eff64ca8172ee4fcbc12d9ba5f7b980c1c5a5c",
+      "headDate": "2026-12-01T09:20:18Z",
+      "archived": false,
+      "description": "Debug, evaluate, and monitor your LLM applications, RAG systems, and agentic workflows with comprehensive tracing, automated evaluations, and production-ready dashboards."
+    },
+    {
+      "repository": "confident-ai/deepeval",
+      "url": "https://github.com/confident-ai/deepeval",
+      "stars": 19790,
+      "license": "Apache-2.0",
+      "defaultBranch": "main",
+      "headCommit": "70a5f8dd45b5eadd6be5e3b9da74a60d58fe017b",
+      "headDate": "2026-11-30T06:21:34Z",
+      "archived": false,
+      "description": "The LLM Evaluation Framework"
+    },
+    {
+      "repository": "vibrantlabsai/ragas",
+      "url": "https://github.com/vibrantlabsai/ragas",
+      "stars": 16489,
+      "license": "Apache-2.0",
+      "defaultBranch": "main",
+      "headCommit": "8c63f10d500c44efbf24fdb9e2920de2104c321c",
+      "headDate": "2026-11-14T02:30:59Z",
+      "archived": false,
+      "description": "Supercharge Your LLM Application Evaluations 🚀"
+    },
+    {
+      "repository": "treeverse/dvc",
+      "url": "https://github.com/treeverse/dvc",
+      "stars": 16013,
+      "license": "Apache-2.0",
+      "defaultBranch": "main",
+      "headCommit": "b59add99ee667f2b352cc1be337619f965fe3fea",
+      "headDate": "2026-11-06T15:50:56Z",
+      "archived": false,
+      "description": "🦉 Data Versioning and ML Experiments"
+    }
+  ]
+}

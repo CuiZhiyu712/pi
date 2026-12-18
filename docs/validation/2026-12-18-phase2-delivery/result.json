@@ -1,0 +1,18 @@
+{
+  "posts": [
+    "/api/project",
+    "/api/prompt",
+    "/api/approval",
+    "/api/prompt",
+    "/api/approval",
+    "/api/project/checks",
+    "/api/approval"
+  ],
+  "checks": [
+    "deny edit, existing change preserved, check not run",
+    "approve edit, existing change preserved, check not run",
+    "saved command approved separately, output verified, earlier changes retained"
+  ],
+  "chrome": "159.0.8154.59",
+  "pass": true
+}

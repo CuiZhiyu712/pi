@@ -1,3 +1,9 @@
+# Personal Agent
+
+基于 Pi 固定源码派生的个人 coding agent。Web 工作台入口为 `npm run web`，TUI 入口为 `npm run personal`；安装、模型配置和任意工作目录启动见 [使用说明](docs/usage.md)，后续内容见 [路线图](docs/ROADMAP.md)，实现与验证记录见 [知识索引](docs/knowledge/INDEX.md)。源码基线与上游补丁见 [UPSTREAM.md](UPSTREAM.md)。
+
+以下保留 Pi 上游介绍与归属。本项目定制的构建与运行步骤以 `docs/usage.md` 为准。
+
 <p align="center">
   <a href="https://pi.dev">
     <img alt="pi logo" src="https://pi.dev/logo-auto.svg" width="128">

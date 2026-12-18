@@ -1,0 +1,630 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Personal Agent · 工作台</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/client.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="sidebar" class="navigation-sidebar" aria-label="工作台导航">
+      <nav class="feature-rail" aria-label="工作空间功能">
+        <div class="rail-brand" aria-label="Personal Agent">
+          <span class="brand-mark" aria-hidden="true">p<span>·</span></span>
+        </div>
+        <div class="feature-nav-primary">
+          <button class="feature-nav-item" data-page="conversation" aria-current="page" aria-label="对话">
+            <span class="feature-icon" aria-hidden="true">◉</span><span>对话</span>
+          </button>
+          <button class="feature-nav-item" data-page="agent-data" aria-label="Agent 数据 · Opik">
+            <span class="feature-icon" aria-hidden="true">▤</span><span>Agent 数据</span>
+          </button>
+          <button class="feature-nav-item" data-page="ml-data" aria-label="机器学习数据 · Label Studio">
+            <span class="feature-icon" aria-hidden="true">▦</span><span>ML 数据</span>
+          </button>
+          <button class="feature-nav-item" data-page="agent-evaluation" aria-label="Agent 评测 · 固定版本">
+            <span class="feature-icon" aria-hidden="true">◷</span><span>Agent 评测</span>
+          </button>
+          <button class="feature-nav-item" data-page="ml-evaluation" aria-label="机器学习评测 · 本地分类">
+            <span class="feature-icon" aria-hidden="true">⌁</span><span>ML 评测</span>
+          </button>
+        </div>
+        <div class="feature-nav-bottom">
+          <button class="feature-nav-item" data-page="roadmap" aria-label="项目路线图">
+            <span class="feature-icon" aria-hidden="true">◫</span><span>路线图</span>
+          </button>
+          <button class="feature-nav-item" data-page="settings" aria-label="工作台设置">
+            <span class="feature-icon" aria-hidden="true">⚙</span><span>设置</span>
+          </button>
+          <button id="theme-toggle" class="rail-theme" aria-label="切换深色主题">◐<span>主题</span></button>
+        </div>
+      </nav>
+
+      <section id="session-sidebar" class="session-sidebar" aria-label="会话列表">
+        <div class="session-brand">
+          <div>
+            <strong>Personal Agent</strong>
+            <small>你的本地开发工作台</small>
+          </div>
+          <button id="close-sidebar" class="icon-button mobile-only" aria-label="关闭导航">×</button>
+        </div>
+        <button id="new-session" class="new-session">
+          <span aria-hidden="true">＋</span>
+          <span>新建会话</span>
+          <span class="subtle">New</span>
+        </button>
+        <label class="search-field">
+          <span aria-hidden="true">⌕</span>
+          <input id="session-search" type="search" placeholder="搜索会话" aria-label="搜索会话">
+        </label>
+        <div class="section-label">工作空间</div>
+        <div class="workspace-item">
+          <span class="folder-icon" aria-hidden="true"></span>
+          <div>
+            <strong id="workspace-name">本地工作区</strong>
+            <small id="workspace-path">等待服务连接</small>
+          </div>
+        </div>
+        <div class="section-label session-heading">
+          <span>最近会话</span>
+          <span id="session-count">0</span>
+        </div>
+        <nav id="sessions" class="sessions" aria-label="最近会话">
+          <p class="sidebar-empty">连接后显示已保存的会话</p>
+        </nav>
+      </section>
+    </aside>
+
+    <main id="main-workspace" class="main-workspace">
+      <header class="workspace-header">
+        <div class="header-title">
+          <button id="menu-toggle" class="icon-button mobile-only" aria-label="打开工作台导航" aria-controls="sidebar" aria-expanded="false">☰</button>
+          <span class="breadcrumb">工作台 <span aria-hidden="true">/</span></span>
+          <button id="session-rename" class="session-title" title="重命名当前会话">新会话</button>
+        </div>
+        <div class="header-status">
+          <button id="delivery-open" type="button" class="secondary-button" aria-haspopup="dialog">交付报告</button>
+          <span id="connection" class="connection" role="status">连接中</span>
+        </div>
+      </header>
+
+      <div id="error-banner" class="error-banner" role="alert" hidden>
+        <span id="error-text"></span>
+        <button id="error-close" class="icon-button" aria-label="关闭错误">×</button>
+      </div>
+
+      <div class="workspace-pages">
+      <section id="conversation-page" class="workspace-page conversation-page" data-workspace-page="conversation" aria-label="对话">
+      <div class="workspace-controls">
+        <div class="view-tabs" role="tablist" aria-label="工作台视图">
+          <button id="conversation-tab" role="tab" aria-selected="true" aria-controls="conversation-panel">对话</button>
+          <button id="trajectory-tab" role="tab" aria-selected="false" aria-controls="trajectory-panel">
+            轨迹 <span id="trace-count">0</span>
+          </button>
+          <span id="run-status" class="run-status">等待连接</span>
+        </div>
+        <div class="session-actions">
+          <button id="branch-open" class="secondary-button">分支与派生</button>
+          <button id="compact-open" class="secondary-button">压缩上下文</button>
+        </div>
+      </div>
+
+      <div id="recovery-warning" class="recovery-warning" role="status" hidden></div>
+      <section id="conversation-panel" class="conversation-panel" role="tabpanel" aria-labelledby="conversation-tab">
+        <div id="transcript" class="transcript">
+          <div class="welcome">
+            <div class="welcome-mark" aria-hidden="true">p<span>·</span></div>
+            <p class="eyebrow">PERSONAL WORKSPACE</p>
+            <h1>从一个具体问题开始</h1>
+            <p>理解代码，追踪执行，保留每一次探索。</p>
+            <div class="suggestions">
+              <button data-prompt="请先阅读项目说明，概括目录结构与主要模块。">
+                了解这个项目
+                <span>目录与模块</span>
+              </button>
+              <button data-prompt="请只读检查当前代码，指出最值得关注的问题及其依据。">
+                检查代码问题
+                <span>分析与依据</span>
+              </button>
+            </div>
+            <p class="welcome-note">会话保存在本地，执行过程可在「轨迹」中查看。</p>
+          </div>
+        </div>
+        <button id="conversation-latest" class="latest-button" hidden>回到最新消息</button>
+      </section>
+
+      <section id="trajectory-panel" class="trajectory-panel" role="tabpanel" aria-labelledby="trajectory-tab" hidden>
+        <div class="trace-toolbar">
+          <div class="trace-title">
+            <strong>执行记录</strong>
+            <span id="trace-summary">0 条记录</span>
+          </div>
+          <div class="trace-controls">
+            <input id="trace-search" type="search" placeholder="搜索输入、输出或错误" aria-label="搜索轨迹">
+            <select id="trace-kind" aria-label="筛选记录类型">
+              <option value="all">全部类型</option>
+              <option value="user">用户</option>
+              <option value="assistant">模型</option>
+              <option value="tool">工具</option>
+              <option value="system">系统</option>
+            </select>
+            <button id="trace-follow" aria-pressed="true">跟随最新</button>
+          </div>
+        </div>
+        <div class="trace-layout">
+          <div id="trace-scroll" class="trace-scroll">
+            <div class="ledger-heading">
+              <span>轮次 / 步骤</span>
+              <span>类型 · 操作</span>
+              <span>状态 / 耗时</span>
+            </div>
+            <div id="trace-list"></div>
+          </div>
+          <aside id="inspector" class="inspector" aria-label="记录详情" hidden>
+            <div class="inspector-heading">
+              <div>
+                <small>记录详情</small>
+                <strong id="inspector-title"></strong>
+              </div>
+              <button id="inspector-close" class="icon-button" aria-label="关闭记录详情">×</button>
+            </div>
+            <div class="inspector-tabs" role="tablist" aria-label="详情分类">
+              <button data-detail="overview" role="tab" aria-selected="true">概览</button>
+              <button data-detail="input" role="tab" aria-selected="false">输入</button>
+              <button data-detail="output" role="tab" aria-selected="false">输出</button>
+              <button data-detail="timing" role="tab" aria-selected="false">计时</button>
+            </div>
+            <div id="inspector-content" class="inspector-content"></div>
+            <button id="copy-detail" class="copy-button" hidden>复制内容</button>
+            <span id="copy-status" role="status"></span>
+          </aside>
+        </div>
+      </section>
+
+      <footer class="composer-area">
+        <div id="model-guidance" class="model-guidance" hidden>
+          尚无可用模型。请在终端运行 personal-agent，使用 /login 登录；或按配置文档使用 DeepSeek 密钥文件重新启动服务。
+          <button id="setup-open">配置说明</button>
+        </div>
+        <form id="composer-form" class="composer">
+          <label class="visually-hidden" for="prompt">发送给 Personal Agent</label>
+          <textarea id="prompt" placeholder="描述你的任务，或提出一个代码问题…" rows="2"></textarea>
+          <label class="tool-permission">
+            <input id="allow-tool-requests" type="checkbox" autocomplete="off">
+            允许本轮申请写入文件、执行命令或调用外部工具，仍需逐项批准
+          </label>
+          <div class="composer-bottom">
+            <div class="model-control">
+              <span class="model-dot" aria-hidden="true"></span>
+              <select id="model-select" aria-label="选择模型">
+                <option value="">连接模型中</option>
+              </select>
+            </div>
+            <span class="composer-hint">Enter 发送 · Shift+Enter 换行</span>
+            <button id="send-button" class="send-button" type="submit">发送</button>
+            <button id="abort-button" class="abort-button" type="button" hidden>停止生成</button>
+          </div>
+        </form>
+        <p class="footer-note">
+          Personal Agent <span aria-hidden="true">·</span> 本地会话 <span aria-hidden="true">·</span>
+          默认只读 · 命令在本机运行，无沙箱隔离
+        </p>
+      </footer>
+      </section>
+
+  <section id="agent-data-page" class="workspace-page feature-page platform-page" data-workspace-page="agent-data" aria-labelledby="platform-title" hidden>
+    <div class="page-header">
+      <div>
+        <p class="eyebrow">AGENT DATA</p>
+        <h2 id="platform-title">Agent 数据 · Opik</h2>
+        <p>预览当前分支，确认后导出任务轨迹和数据样本。</p>
+      </div>
+    </div>
+    <div class="settings-body platform-body">
+      <section class="platform-step" aria-labelledby="platform-connect-title">
+        <div class="step-heading">
+          <span class="step-number" aria-hidden="true">01</span>
+          <div>
+            <h3 id="platform-connect-title">检查连接</h3>
+            <p>先确认当前服务目标，再查看将要导出的分支数据。</p>
+          </div>
+        </div>
+        <div class="platform-actions">
+          <p id="platform-status" role="status">尚未检查 Opik 连接</p>
+          <button id="platform-refresh" class="secondary-button">刷新连接</button>
+          <a id="platform-link" class="secondary-button" target="_blank" rel="noopener noreferrer" hidden>打开 Opik</a>
+        </div>
+        <p id="platform-target" class="platform-target"></p>
+      </section>
+
+      <section class="platform-step" aria-labelledby="platform-export-title">
+        <div class="step-heading">
+          <span class="step-number" aria-hidden="true">02</span>
+          <div>
+            <h3 id="platform-export-title">预览并确认导出</h3>
+            <p>默认不自动上传。任务结束后，可预览当前分支。只导出你确认的预览，不调用模型。</p>
+          </div>
+        </div>
+        <button id="platform-preview-button" class="secondary-button" disabled>预览当前分支</button>
+        <section id="platform-preview-section" aria-labelledby="platform-preview-title" hidden>
+          <h3 id="platform-preview-title">将发送的完整 JSON</h3>
+          <p>服务端会尽力屏蔽本地 Pi profile 静态配置和环境变量中已知的凭证，以及常见密钥字段。不会解析 <code>!command</code> 动态生成的凭证，仍可能包含敏感内容。请检查输入、输出和工具记录后再确认。</p>
+          <pre id="platform-preview" class="platform-preview" tabindex="0" aria-label="将发送到 Opik 的完整 JSON"></pre>
+        </section>
+        <p id="platform-error" class="platform-error" role="alert" hidden></p>
+        <p id="platform-result" class="platform-result" role="status" hidden></p>
+        <a id="platform-result-link" class="secondary-button" target="_blank" rel="noopener noreferrer" hidden>在 Opik 查看</a>
+      </section>
+
+      <div class="dialog-actions">
+        <button id="platform-export-button" class="send-button" disabled>确认导出到 Opik</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="ml-data-page" class="workspace-page feature-page ml-data-page" data-workspace-page="ml-data" aria-labelledby="ml-title" hidden>
+    <div class="page-header">
+      <div>
+        <p class="eyebrow">ML DATA WORKSPACE</p>
+        <h2 id="ml-title">机器学习数据 · Label Studio</h2>
+        <p>显式保存本地数据版本，检查服务端生成的项目和任务，再单独确认导入。</p>
+      </div>
+    </div>
+    <div class="settings-body ml-body">
+      <section class="ml-step" aria-labelledby="ml-platform-title">
+        <div class="step-heading">
+          <span class="step-number" aria-hidden="true">01</span>
+          <div>
+            <h3 id="ml-platform-title">Label Studio 连接</h3>
+            <p>已配置 Label Studio 时，打开此页或刷新状态会自动连接该服务，检查服务是否可用及当前登录身份。</p>
+          </div>
+        </div>
+        <div class="ml-platform-actions">
+          <p id="ml-status" role="status">尚未检查 Label Studio 连接</p>
+          <button id="ml-refresh" type="button" class="secondary-button">刷新状态和版本</button>
+          <a id="ml-link" class="secondary-button" target="_blank" rel="noopener noreferrer" hidden>打开 Label Studio</a>
+        </div>
+        <p id="ml-target" class="ml-target"></p>
+      </section>
+
+      <section class="ml-step" aria-labelledby="ml-upload-title">
+        <div class="step-heading">
+          <span class="step-number" aria-hidden="true">02</span>
+          <div>
+            <h3 id="ml-upload-title">保存数据版本</h3>
+            <p>此操作只在本地保存所选文件，不会上传到 Label Studio。</p>
+          </div>
+        </div>
+        <p>只处理你选择的 CSV 或 JSON 文件，最大 1 MiB；不接受 JSONL 或本地路径。留空类别时，服务端会从参考标签推断类别。</p>
+        <form id="ml-upload-form" class="ml-upload-form">
+          <label for="ml-file">数据文件</label>
+          <input id="ml-file" type="file" accept=".csv,.json,text/csv,application/json" required>
+          <label for="ml-name">版本名称</label>
+          <input id="ml-name" type="text" maxlength="120" required>
+          <label for="ml-classes">类别（每行一个，可留空）</label>
+          <textarea id="ml-classes" rows="3" placeholder="cat&#10;dog"></textarea>
+          <button id="ml-upload" type="submit" class="secondary-button">仅保存到本地</button>
+        </form>
+      </section>
+
+      <section class="ml-step" aria-labelledby="ml-datasets-title">
+        <div class="step-heading">
+          <span class="step-number" aria-hidden="true">03</span>
+          <div>
+            <h3 id="ml-datasets-title">数据版本</h3>
+            <p>选择一个本地版本，继续检查样本、同步状态或历史标注。</p>
+          </div>
+        </div>
+        <div id="ml-datasets" class="ml-dataset-list">
+          <p class="ml-empty">刷新后显示本地数据版本。</p>
+        </div>
+      </section>
+
+      <section class="ml-step" aria-labelledby="ml-selected-title">
+        <div class="step-heading">
+          <span class="step-number" aria-hidden="true">04</span>
+          <div>
+            <h3 id="ml-selected-title">所选版本与样本预览</h3>
+            <p>这里展示数据概况和样本内容，不把参考标签当作人工标注结果。</p>
+          </div>
+        </div>
+        <p id="ml-dataset-summary" class="ml-target">选择一个数据版本查看样本和分布。</p>
+        <p class="ml-reference-note">文件中的 label 是参考标签，不代表人工标注结果。类别少于 2 个时仍可保存，但不能同步；请指定至少两个类别并重新上传一个新版本。</p>
+        <div id="ml-samples" class="ml-sample-list">
+          <p class="ml-empty">选择版本后显示最多 20 条样本。</p>
+        </div>
+      </section>
+
+      <section class="ml-step" aria-labelledby="ml-sync-title">
+        <div class="step-heading">
+          <span class="step-number" aria-hidden="true">05</span>
+          <div>
+            <h3 id="ml-sync-title">同步到 Label Studio</h3>
+            <p>先生成请求预览，再检查完整 JSON；只有显式确认后才会提交。</p>
+          </div>
+        </div>
+        <p>生成同步预览会连接 Label Studio 核对服务状态和登录身份，不会创建项目、导入任务或调用模型。首次同步需分两步确认。先检查项目 JSON 并点击“确认导入 Label Studio”创建项目，再生成预览，检查任务 JSON 并确认导入任务。</p>
+        <div id="ml-sync-state" class="ml-target">尚无同步状态。</div>
+        <div id="ml-pending-operations" class="ml-pending-operations" aria-live="polite"></div>
+        <div class="ml-sync-actions">
+          <button id="ml-preview-button" type="button" class="secondary-button" disabled>生成同步预览</button>
+          <button id="ml-reconcile" type="button" class="secondary-button" hidden>只核对上游状态</button>
+          <button id="ml-sync-button" type="button" class="send-button" hidden disabled>确认导入 Label Studio</button>
+        </div>
+        <section id="ml-preview-section" class="ml-preview-section" aria-labelledby="ml-preview-title" hidden>
+          <h4 id="ml-preview-title">服务端将发送的完整请求 JSON</h4>
+          <p>Label Studio 使用独立的创建项目和导入任务请求，以下两段分别对应各自请求体。确认时浏览器只发送预览 ID，不回传这些数据。</p>
+          <h5>创建项目 JSON</h5>
+          <pre id="ml-preview-project" class="ml-json-preview" tabindex="0" aria-label="创建 Label Studio 项目的完整 JSON"></pre>
+          <h5>导入任务 JSON</h5>
+          <pre id="ml-preview-tasks" class="ml-json-preview" tabindex="0" aria-label="导入 Label Studio 任务的完整 JSON"></pre>
+        </section>
+      </section>
+
+      <section class="ml-step" aria-labelledby="ml-annotations-title">
+        <div class="step-heading">
+          <span class="step-number" aria-hidden="true">06</span>
+          <div>
+            <h3 id="ml-annotations-title">标注快照</h3>
+            <p>从已确认的同步版本读取标注，并保存为新的本地版本。</p>
+          </div>
+        </div>
+        <p>标注来自 Label Studio，读取后会按样本关联另存为本地版本；未标注样本和冲突需要处理。</p>
+        <button id="ml-annotations-button" type="button" class="secondary-button" disabled>读取标注快照</button>
+        <p id="ml-annotation-summary" class="ml-target">标注来自 Label Studio，读取后按样本关联另存为本地版本；未标注样本和冲突需要处理。</p>
+        <div id="ml-annotation-rows" class="ml-sample-list"></div>
+      </section>
+
+      <p id="ml-error" class="ml-error" role="alert" hidden></p>
+    </div>
+  </section>
+
+  <section id="ml-evaluation-page" class="workspace-page feature-page ml-evaluation-page" data-workspace-page="ml-evaluation" aria-labelledby="ml-evaluation-page-title" hidden>
+    <div class="page-header">
+      <div>
+        <p class="eyebrow">ML EVALUATION</p>
+        <h2 id="ml-evaluation-page-title">机器学习评测</h2>
+        <p>使用固定数据集、标注版本和预测文件查看本地分类结果。</p>
+      </div>
+    </div>
+    <div class="ml-evaluation-content">
+      <section id="ml-evaluation-panel" class="ml-step ml-evaluation" aria-labelledby="ml-evaluation-title">
+        <div class="step-heading">
+          <span class="step-number" aria-hidden="true">07</span>
+          <div>
+            <h3 id="ml-evaluation-title">本地分类评测</h3>
+            <p>只读取本地数据集摘要和固定标注版本，不同步标注、不连接 MLflow，也不调用模型。</p>
+          </div>
+        </div>
+        <button id="ml-evaluation-refresh" type="button" class="secondary-button">读取本地数据集与标注版本</button>
+        <div class="ml-evaluation-source-controls">
+          <label for="ml-evaluation-dataset">数据集</label>
+          <select id="ml-evaluation-dataset" aria-label="选择本地评测数据集" disabled>
+            <option value="">读取后选择数据集</option>
+          </select>
+          <label for="ml-evaluation-annotation">固定标注版本</label>
+          <select id="ml-evaluation-annotation" aria-label="选择固定标注版本" disabled>
+            <option value="">先选择数据集</option>
+          </select>
+        </div>
+        <p class="ml-evaluation-note">选择与所选版本匹配的预测文件后，明确开始一次新评测；数据集需要至少一个测试样本和一个已定义类别。文件仅在当前页面内存中读取；浏览器会话存储只保存运行 ID、数据源选择和文件摘要。</p>
+        <label class="ml-evaluation-file-label" for="ml-evaluation-file">预测 JSON 文件</label>
+        <input id="ml-evaluation-file" type="file" accept=".json,application/json">
+        <div class="ml-evaluation-actions">
+          <button id="ml-evaluation-start" type="button" class="send-button" disabled>开始新评测（生成新运行 ID）</button>
+          <button id="ml-evaluation-retry" type="button" class="secondary-button" hidden disabled>使用原运行 ID 和完全相同的文件重试</button>
+        </div>
+        <div class="ml-evaluation-recovery">
+          <label for="ml-evaluation-run-id">运行 ID（可手工读取或重读）</label>
+          <div>
+            <input id="ml-evaluation-run-id" type="text" maxlength="36" autocomplete="off" spellcheck="false" aria-label="本地评测运行 ID">
+            <button id="ml-evaluation-read" type="button" class="secondary-button">只读读取 / 重读</button>
+          </div>
+        </div>
+        <div class="ml-evaluation-storage-actions">
+          <button id="ml-evaluation-storage-retry" type="button" class="secondary-button" hidden>重新读取会话恢复记录</button>
+          <button id="ml-evaluation-storage-clear" type="button" class="secondary-button" hidden>清理损坏的恢复指针（不删除评测结果）</button>
+        </div>
+        <section id="mlflow-recovery" class="mlflow-recovery" aria-labelledby="mlflow-recovery-title" hidden>
+          <h4 id="mlflow-recovery-title">MLflow 待核对操作</h4>
+          <p id="mlflow-recovery-summary"></p>
+          <div class="ml-evaluation-actions">
+            <button id="mlflow-recovery-read" type="button" class="secondary-button">读取对应本地结果</button>
+            <button id="mlflow-recovery-reconcile" type="button" class="secondary-button">只读核对</button>
+          </div>
+        </section>
+        <p id="ml-evaluation-status" class="ml-evaluation-status" role="status" aria-live="polite">尚未读取本地数据集和标注版本。</p>
+        <p id="ml-evaluation-storage-error" class="ml-error" role="alert" hidden></p>
+        <p id="ml-evaluation-error" class="ml-error" role="alert" hidden></p>
+        <section id="ml-evaluation-record" class="ml-evaluation-record" aria-labelledby="ml-evaluation-record-title" hidden>
+          <h4 id="ml-evaluation-record-title">本地评测结果</h4>
+          <p id="ml-evaluation-record-summary" class="ml-target"></p>
+          <section id="mlflow-panel" class="mlflow-panel" aria-labelledby="mlflow-title">
+            <h5 id="mlflow-title">MLflow 指标发布</h5>
+            <p id="mlflow-target" class="ml-target">正在读取本机 MLflow 配置。</p>
+            <p id="mlflow-status" class="ml-evaluation-status" role="status" aria-live="polite"></p>
+            <p id="mlflow-error" class="ml-error" role="alert" hidden></p>
+            <p class="mlflow-note">准备关联可能创建远端 experiment/run；发布只发送固定指标和参数。停止等待或页面销毁后，远端结果可能未知，下一步需要显式只读核对；切换工作区会保留正在进行的操作。</p>
+            <div class="ml-evaluation-actions">
+              <button id="mlflow-prepare" type="button" class="secondary-button">准备关联</button>
+              <button id="mlflow-publish" type="button" class="send-button">发布指标</button>
+              <button id="mlflow-reconcile" type="button" class="secondary-button">只读核对</button>
+              <button id="mlflow-cancel" type="button" class="secondary-button" disabled>停止等待</button>
+            </div>
+            <section id="mlflow-replacement-confirmation" class="mlflow-replacement-confirmation" aria-labelledby="mlflow-replacement-title" hidden>
+              <h6 id="mlflow-replacement-title">替换待核对的恢复指针？</h6>
+              <p id="mlflow-replacement-summary"></p>
+              <div class="ml-evaluation-actions">
+                <button id="mlflow-replacement-confirm" type="button" class="send-button">确认替换并继续</button>
+                <button id="mlflow-replacement-cancel" type="button" class="secondary-button">取消</button>
+              </div>
+            </section>
+          </section>
+          <dl id="ml-evaluation-metrics" class="ml-evaluation-metrics"></dl>
+          <h5>类别 F1</h5>
+          <div id="ml-evaluation-per-class" class="ml-evaluation-per-class"></div>
+          <h5>混淆矩阵</h5>
+          <div id="ml-evaluation-confusion" class="ml-evaluation-confusion" tabindex="0" role="region" aria-label="评测混淆矩阵，可横向滚动"></div>
+          <details class="ml-evaluation-results-details">
+            <summary id="ml-evaluation-results-summary">样本结果</summary>
+            <div id="ml-evaluation-results" class="ml-evaluation-results" tabindex="0" aria-label="本地评测样本结果"></div>
+          </details>
+        </section>
+      </section>
+    </div>
+  </section>
+
+  <section id="agent-evaluation-page" class="workspace-page feature-page agent-evaluation-page" data-workspace-page="agent-evaluation" aria-labelledby="evaluation-title" hidden>
+    <div class="page-header">
+      <div>
+        <p class="eyebrow">AGENT EVALUATION</p>
+        <h2 id="evaluation-title">Agent 评测</h2>
+        <p>固定任务版本，显式运行并比较结果。</p>
+      </div>
+    </div>
+    <div class="settings-body evaluation-body">
+      <div id="evaluation-panel"></div>
+    </div>
+  </section>
+
+  <section id="settings-page" class="workspace-page feature-page settings-page" data-workspace-page="settings" aria-labelledby="settings-title" hidden>
+    <div class="page-header">
+      <div>
+        <p class="eyebrow">WORKSPACE SETTINGS</p>
+        <h2 id="settings-title">工作台设置</h2>
+      </div>
+    </div>
+    <div class="settings-body">
+      <section class="project-panel" aria-labelledby="project-title">
+        <h3 id="project-title">项目配置</h3>
+        <p>按启动服务时的工作目录自动绑定，保存在本机个人配置中。请勿填写密钥或令牌。</p>
+        <p id="settings-workspace" class="path-value">等待连接</p>
+        <p id="project-workspace" class="path-value" hidden></p>
+        <form id="project-form" autocomplete="off">
+          <fieldset id="project-fields" disabled>
+            <legend class="visually-hidden">项目选项</legend>
+            <label for="project-model">项目默认模型</label>
+            <select id="project-model" aria-describedby="project-scope">
+              <option value="">使用工作台默认模型</option>
+            </select>
+            <label for="project-conventions">编码约定</label>
+            <textarea id="project-conventions" rows="3" maxlength="8000" aria-describedby="project-scope" placeholder="例如：每次修改前先阅读相关模块的测试。"></textarea>
+            <p id="project-scope">模型和编码约定只用于新会话。编码约定会随请求发送给模型。</p>
+            <label for="project-checks">检查命令</label>
+            <textarea id="project-checks" rows="2" spellcheck="false" aria-describedby="project-checks-help" placeholder="例如：npm run check"></textarea>
+            <p id="project-checks-help">每行一条，最多 20 条，每条最多 500 个字符。保存不会运行命令或授予执行权限。运行检查时逐条审批，不调用模型。结果见「交付报告」。</p>
+          </fieldset>
+          <p id="project-error" role="alert" hidden></p>
+          <div class="dialog-actions">
+            <span id="project-status" role="status"></span>
+            <button id="project-reload" type="button" class="secondary-button">重新读取</button>
+            <button id="project-run-checks" type="button" class="secondary-button" disabled>运行检查</button>
+            <button id="project-save" type="submit" class="send-button" disabled>保存项目配置</button>
+          </div>
+        </form>
+      </section>
+      <h3>模型与登录</h3>
+      <p>模型和凭证由本地 Pi profile 管理，浏览器不会保存或接收密钥。</p>
+      <p>在终端运行 <code>personal-agent</code>，输入 <code>/login</code> 完成 provider 登录。使用 DeepSeek 时，请按照项目 <code>docs/usage.md</code> 的密钥文件说明启动，再刷新此页面。</p>
+      <h3>工具权限</h3>
+      <p>对话默认只读。发送前可允许本轮申请修改文件、执行命令或调用外部工具，每次批准仅对当前操作有效。命令、扩展和 MCP 服务在本机运行，无沙箱隔离，可能访问工作区外的文件、网络或凭证。</p>
+      <h3>外观</h3>
+      <button id="settings-theme" class="secondary-button">切换浅色 / 深色</button>
+    </div>
+  </section>
+
+  <section id="roadmap-page" class="workspace-page feature-page roadmap-page" data-workspace-page="roadmap" aria-labelledby="roadmap-title" hidden>
+    <div class="page-header">
+      <div>
+        <p class="eyebrow">BUILD IN THE OPEN</p>
+        <h2 id="roadmap-title">项目路线图</h2>
+        <p>实现进度与验收范围，来自项目记录。</p>
+      </div>
+    </div>
+    <div id="roadmap-content" class="roadmap-content"></div>
+  </section>
+
+      </div>
+    </main>
+  </div>
+
+  <dialog id="rename-dialog" class="modal rename-modal" aria-labelledby="rename-title">
+    <form id="rename-form">
+      <div class="modal-header">
+        <h2 id="rename-title">重命名会话</h2>
+        <button type="button" data-close="rename-dialog" class="icon-button" aria-label="关闭重命名">×</button>
+      </div>
+      <label for="session-name">会话名称</label>
+      <input id="session-name" maxlength="120" required>
+      <button type="submit" class="send-button">保存名称</button>
+    </form>
+  </dialog>
+
+  <dialog id="branch-dialog" class="modal" aria-labelledby="branch-title">
+    <div class="modal-header">
+      <h2 id="branch-title">分支与派生会话</h2>
+      <button data-close="branch-dialog" class="icon-button" aria-label="关闭分支">×</button>
+    </div>
+    <div class="settings-body">
+      <p id="branch-current"></p>
+      <label for="branch-select">选择已保存的会话条目</label>
+      <select id="branch-select" class="branch-select" aria-label="会话分支条目"></select>
+      <p>切换分支会以所选条目作为当前末端。派生会话会复制截至所选条目的历史，创建独立会话，不会覆盖原会话。</p>
+      <div class="dialog-actions">
+        <button id="branch-apply" class="secondary-button">切换到此处</button>
+        <button id="fork-apply" class="send-button">派生新会话</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="compact-dialog" class="modal" aria-labelledby="compact-title">
+    <form id="compact-form">
+      <div class="modal-header">
+        <h2 id="compact-title">确认压缩上下文</h2>
+        <button type="button" data-close="compact-dialog" class="icon-button" aria-label="取消压缩">×</button>
+      </div>
+      <div class="settings-body">
+        <p>压缩会调用当前模型，可能产生费用。Pi 将生成摘要以缩短有效上下文；原始会话历史仍保存在本地。开始后可使用「停止执行」取消。</p>
+        <label for="compact-instructions">可选：需要在摘要中保留的信息</label>
+        <textarea id="compact-instructions" rows="3" maxlength="4000" class="compact-instructions"></textarea>
+        <div class="dialog-actions">
+          <button type="button" data-close="compact-dialog" class="secondary-button">取消</button>
+          <button id="compact-confirm" type="submit" class="send-button">调用模型并压缩</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="delivery-dialog" class="modal" aria-labelledby="delivery-title">
+    <div class="modal-header">
+      <h2 id="delivery-title">交付报告</h2>
+      <button type="button" data-close="delivery-dialog" class="icon-button" aria-label="关闭交付报告">×</button>
+    </div>
+    <div class="settings-body" id="delivery-content"></div>
+  </dialog>
+
+  <dialog id="approval-dialog" class="modal" aria-labelledby="approval-title" aria-describedby="approval-risk">
+    <div class="modal-header">
+      <h2 id="approval-title">操作审批</h2>
+      <span id="approval-time"></span>
+    </div>
+    <div class="settings-body" id="approval-body">
+      <p id="approval-risk"></p>
+      <h3 id="approval-target-label">操作目标</h3>
+      <pre class="detail-pre" id="approval-target"></pre>
+      <h3>工作目录</h3>
+      <pre class="detail-pre" id="approval-cwd"></pre>
+      <h3 id="approval-preview-label">变更预览</h3>
+      <pre class="detail-pre" id="approval-preview"></pre>
+      <p id="approval-tool"></p>
+    </div>
+    <div class="dialog-actions">
+      <span id="approval-error" role="alert"></span>
+      <button id="approval-deny" class="secondary-button" type="button" autofocus>拒绝</button>
+      <button id="approval-approve" class="send-button" type="button">批准一次</button>
+    </div>
+  </dialog>
+</body>
+</html>

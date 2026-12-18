@@ -1,0 +1,26 @@
+{
+  "assets": {
+    "server.js": "be6abf1f73e48e17cd889103f8bc47bbd09cccd01dac65be95d42844bf6a555d",
+    "service.js": "394bac840f5132b26c1f3e12fbf38cda555c043ed509abb9b078fd01cc5eef74",
+    "project-store.js": "9a4130904ca46e5eca6e48acc4d20fd18313323d7c6a33d8541d605f8857ac88",
+    "public/client.js": "f660788fe5ba6d3ccf27c2196189e256797b9674c3cca5d035a34d3725387651",
+    "public/index.html": "449028ade6c125825a75ec15f93a2928c9e1b14a07f65e7597960773ff11ddbe",
+    "public/styles.css": "872a5991fc6fd370b54c4eeee444d764067e1a12e07f41ccfc9bd89491dc9d23"
+  },
+  "posts": [
+    "/api/project",
+    "/api/project",
+    "/api/sessions",
+    "/api/prompt",
+    "/api/project"
+  ],
+  "checks": [
+    "409 retains draft and saved record, 390px viewport without horizontal overflow",
+    "new session uses saved model and conventions, checks omitted from model input",
+    "A, B, A restart retains separate records for same-named workspaces",
+    "two project files, provider credential absent from both",
+    "workspaces empty, no marker created, one explicit loopback model request"
+  ],
+  "chrome": "158.0.8127.108",
+  "pass": true
+}

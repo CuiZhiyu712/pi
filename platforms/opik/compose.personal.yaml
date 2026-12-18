@@ -1,0 +1,65 @@
+# Local deployment policy layered over the unmodified pinned upstream Compose.
+services:
+  mysql:
+    image: mysql:8.4.2@sha256:ac80b6e09e5b12b4f9d5cd4f6425e43464247aa4ba4f6169da5daf59e5877f7d
+    mem_limit: 512m
+  redis:
+    image: redis:7.2.4-alpine3.19@sha256:c8bb255c3559b3e458766db810aa7b3c7af1235b204cfdb304e79ff388fe1a5a
+    mem_limit: 128m
+  zookeeper:
+    image: zookeeper:3.9.7@sha256:3b6f2194309c5db3314a1c3a27ac6698b3e1145679983782a9402510b8789086
+    mem_limit: 384m
+    environment:
+      JVMFLAGS: "-Xmx256m"
+  clickhouse:
+    image: clickhouse/clickhouse-server:26.3.62.3-alpine@sha256:1d45e52080e6ed136a6377863046a0e53d69fb0418d799f12e23184ed6460c55
+    mem_limit: 1536m
+    volumes: !override
+      - type: volume
+        source: clickhouse
+        target: /var/lib/clickhouse
+      - type: volume
+        source: clickhouse-server
+        target: /var/log/clickhouse-server
+      - type: volume
+        source: clickhouse-config
+        target: /etc/clickhouse-server/config.d
+      - type: bind
+        source: ./clickhouse_config/users.d/enable_time_type.xml
+        target: /etc/clickhouse-server/users.d/enable_time_type.xml
+        read_only: true
+      - type: bind
+        source: ./clickhouse_config/users.d/distributed_insert_queue.xml
+        target: /etc/clickhouse-server/users.d/distributed_insert_queue.xml
+        read_only: true
+  minio:
+    image: &personal-minio docker.io/cloudpirates/image-minio:RELEASE.2025-10-15T17-29-55Z-hardened@sha256:8dc02a7e509336c8bbb67962086d691bdcde20a2c9327ed68e5081a681f6dbfc
+    mem_limit: 384m
+  backend:
+    image: ghcr.io/comet-ml/opik/opik-backend:2.3.9@sha256:f55d23e54318026d5a8bb231480544d67fa4f091709d9de67f3c4f586a15c2fd
+    profiles: !override []
+    mem_limit: 1536m
+    ports: !override []
+    environment:
+      JAVA_OPTS: "-Dliquibase.propertySubstitutionEnabled=true -XX:+UseG1GC -Xms256m -Xmx1024m"
+      OPIK_USAGE_REPORT_ENABLED: "false"
+  frontend:
+    image: ghcr.io/comet-ml/opik/opik-frontend:2.3.9@sha256:222e7ca24491f5c4c784e3b792617017a18bc0c3e12be1601692d99bea0bfedc
+    profiles: !override []
+    mem_limit: 128m
+    ports: !override
+      - "127.0.0.1:5173:5173"
+  clickhouse-init:
+    image: alpine:3.23.3@sha256:25109184c71bdad752c8312a8623239686a9a2071e8825f20acb8f2198c3f659
+    volumes: !override
+      - type: bind
+        source: ./clickhouse_config
+        target: /clickhouse_config_files
+        read_only: true
+      - type: volume
+        source: clickhouse-config
+        target: /config
+  minio-init:
+    image: *personal-minio
+  mc:
+    image: *personal-minio
