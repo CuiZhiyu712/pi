@@ -26,6 +26,7 @@ import { Resources } from "./resources.ts";
 import { roadmap } from "./roadmap.ts";
 import { SessionRecovery } from "./session-recovery.ts";
 import type { RunState, SessionSummary, WorkbenchSnapshot } from "./shared.ts";
+import { StudioService } from "./studio/service.ts";
 
 const conventionsEntry = "personal-web:project-conventions:v1";
 const readTools = ["read", "grep", "find", "ls"];
@@ -102,6 +103,7 @@ export class WorkbenchService {
 		},
 	};
 	readonly projects: ProjectStore;
+	readonly studio: StudioService;
 	private readonly projectModelErrors = new Map<string, string>();
 	private readonly epoch = randomUUID();
 	private revision = 0;
@@ -131,6 +133,7 @@ export class WorkbenchService {
 		this.recovery = new SessionRecovery(this.options.agentDir, this.options.cwd);
 		this.historyStore = new HistoryStore(this.options.agentDir, this.options.cwd);
 		this.projects = new ProjectStore(this.options.agentDir, this.options.cwd);
+		this.studio = new StudioService(this.options.agentDir, this.options.cwd, () => this.session.modelRuntime);
 	}
 
 	/** Initialize the SDK without contacting a paid model. */
@@ -546,7 +549,7 @@ export class WorkbenchService {
 
 	async dispose(): Promise<void> {
 		this.disposed = true;
-		await this.abort();
+		await Promise.all([this.abort(), this.studio.close()]);
 		// The command caller owns mutation errors; shutdown must still dispose its final session.
 		await this.mutation?.catch(() => {});
 		await this.resources.close();

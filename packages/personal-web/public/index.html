@@ -6,6 +6,7 @@
   <meta name="color-scheme" content="light dark">
   <title>Personal Agent · 工作台</title>
   <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/studio.css">
   <script type="module" src="/client.js"></script>
 </head>
 <body>
@@ -19,7 +20,10 @@
           <button class="feature-nav-item" data-page="conversation" aria-current="page" aria-label="对话">
             <span class="feature-icon" aria-hidden="true">◉</span><span>对话</span>
           </button>
-          <button class="feature-nav-item" data-page="agent-data" aria-label="Agent 数据 · Opik">
+          <button class="feature-nav-item" data-page="studio" aria-label="智能体">
+            <span class="feature-icon" aria-hidden="true">◇</span><span>智能体</span>
+          </button>
+          <button class="feature-nav-item" data-page="agent-data" aria-label="Agent 数据 · 本地数据与 Opik">
             <span class="feature-icon" aria-hidden="true">▤</span><span>Agent 数据</span>
           </button>
           <button class="feature-nav-item" data-page="ml-data" aria-label="机器学习数据 · Label Studio">
@@ -215,15 +219,98 @@
       </footer>
       </section>
 
+  <section id="studio-page" class="workspace-page feature-page" data-workspace-page="studio" aria-labelledby="studio-title" hidden>
+    <div class="page-header">
+      <div>
+        <p class="eyebrow">AGENT STUDIO</p>
+        <h2 id="studio-title">智能体</h2>
+      </div>
+      <button class="secondary-button" id="studio-refresh">重新读取</button>
+    </div>
+    <div class="settings-body studio">
+      <p role="status" id="studio-status"></p>
+      <fieldset id="studio-editor" disabled>
+        <legend class="visually-hidden">智能体配置与试跑</legend>
+        <div class="studio-toolbar">
+          <select id="studio-agent" aria-label="选择智能体"></select>
+          <button class="secondary-button" id="studio-template">复制工单分类模板</button>
+          <button class="secondary-button" id="studio-new">新建空白</button>
+        </div>
+        <div class="studio-grid">
+          <div>
+            <h3>草稿</h3>
+            <fieldset id="studio-draft">
+              <legend class="visually-hidden">编辑草稿</legend>
+              <label>名称<input id="studio-name" maxlength="100" placeholder="例如，缺陷分级"></label>
+              <label>指令<textarea id="studio-instructions" rows="4" maxlength="8000" placeholder="说明任务目标、判定规则和预期结果"></textarea></label>
+              <label>模型<select id="studio-model"></select></label>
+              <label>工具权限<select id="studio-tool"><option value="none">禁用全部工具</option><option value="lookup">只查已授权字段</option></select></label>
+              <div class="studio-pair">
+                <label>输入格式<select id="studio-input"><option value="json">JSON</option><option value="text">文本</option></select></label>
+                <label>输出格式<select id="studio-output"><option value="text">文本</option><option value="json">JSON</option></select></label>
+                <label>输出字符上限<input id="studio-limit" type="number" min="16" max="8192"></label>
+                <label>超时秒数<input id="studio-timeout" type="number" min="1" max="120"></label>
+              </div>
+              <h3>数据授权</h3>
+              <button class="secondary-button" id="studio-data">去 Agent 数据导入</button>
+              <label>固定数据版本<select id="studio-dataset"></select></label>
+              <p>勾选允许读取的字段，可重命名其输入键。评分答案不可授权。</p>
+              <div id="studio-mapping"></div>
+            </fieldset>
+            <div class="dialog-actions">
+              <button class="secondary-button" id="studio-save">保存草稿</button>
+              <button class="send-button" id="studio-publish">发布新版本</button>
+            </div>
+            <p id="studio-hint"></p>
+          </div>
+          <div>
+            <h3>版本与试跑</h3>
+            <label>试跑配置<select id="studio-version"></select></label>
+            <div class="dialog-actions">
+              <button class="secondary-button" id="studio-copy">复制到草稿</button>
+              <button class="secondary-button" id="studio-activate">设为当前版本</button>
+            </div>
+            <p id="studio-summary"></p>
+            <details><summary>查看保存的版本配置</summary><pre id="studio-config"></pre></details>
+            <label>样本<select id="studio-row"></select></label>
+            <h3>本次授权数据</h3>
+            <pre id="studio-preview"></pre>
+            <div class="dialog-actions"><button class="send-button" id="studio-run">试跑一条</button></div>
+            <h3>试跑记录</h3>
+            <div id="studio-results"></div>
+          </div>
+        </div>
+      </fieldset>
+      <button class="abort-button" id="studio-stop" hidden>停止试跑</button>
+    </div>
+  </section>
   <section id="agent-data-page" class="workspace-page feature-page platform-page" data-workspace-page="agent-data" aria-labelledby="platform-title" hidden>
     <div class="page-header">
       <div>
         <p class="eyebrow">AGENT DATA</p>
-        <h2 id="platform-title">Agent 数据 · Opik</h2>
-        <p>预览当前分支，确认后导出任务轨迹和数据样本。</p>
+        <h2 id="platform-title">Agent 数据</h2>
+        <p>为智能体保存本地数据版本，或将当前分支导出到 Opik。</p>
       </div>
     </div>
     <div class="settings-body platform-body">
+      <section class="platform-step studio" aria-labelledby="studio-import-title">
+        <h3 id="studio-import-title">智能体数据集</h3>
+        <p>粘贴由对象组成的 JSON 数组，每行字段相同。最多 100 行、20 个字段，值为字符串。同名导入会创建新版本。</p>
+        <fieldset id="studio-importer" disabled>
+          <legend class="visually-hidden">导入数据集</legend>
+          <button id="studio-example" class="secondary-button">填入工单示例</button>
+          <label>数据集名称<input id="studio-dataset-name" maxlength="100"></label>
+          <label>样本 JSON<textarea id="studio-rows" rows="4" spellcheck="false"></textarea></label>
+          <div id="studio-roles"></div>
+          <p>请逐列确认字段用途。评分答案仅用于后续评测，不能发送给智能体。</p>
+          <div class="studio-toolbar">
+            <button id="studio-import" class="send-button">保存本地版本</button>
+            <button id="studio-design" class="secondary-button">去配置智能体</button>
+          </div>
+          <div id="studio-datasets"></div>
+        </fieldset>
+        <p role="status" id="studio-data-status"></p>
+      </section>
       <section class="platform-step" aria-labelledby="platform-connect-title">
         <div class="step-heading">
           <span class="step-number" aria-hidden="true">01</span>

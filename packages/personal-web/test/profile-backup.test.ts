@@ -26,6 +26,7 @@ test("data, history and remote write claims round trip without executable code o
 	const data = [
 		"workbench/id.json",
 		"history/key/run.json",
+		"studio/project.json",
 		"projects/preferences.json",
 		"snapshots/task.json",
 		"ml/evaluation/runs/one.json",

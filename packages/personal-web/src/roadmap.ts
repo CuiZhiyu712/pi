@@ -88,15 +88,15 @@ export const roadmap: RoadmapStage[] = [
 	{
 		id: "4",
 		title: "阶段 4 · 智能体创建与数据调用",
-		status: "planned",
-		description: "从模板创建智能体，选择有权限的数据版本并试跑。",
+		status: "complete",
+		description: "从工单模板创建智能体，绑定数据版本和授权字段，试跑草稿或已发布版本，支持回退。",
 		acceptance: ["保存智能体版本", "按授权读取指定数据", "试跑记录可追溯"],
 	},
 	{
 		id: "5",
 		title: "阶段 5 · 智能体版本评测",
-		status: "planned",
-		description: "用相同任务和数据比较两个智能体版本，定位退步原因。",
+		status: "complete",
+		description: "对已发布版本批量评分，比较相同数据和规则下的逐行结果，复核失败样本后保存回归集。",
 		acceptance: ["固定任务与输入", "逐项比较结果", "失败样本加入回归集"],
 	},
 	{

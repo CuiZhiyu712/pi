@@ -1,0 +1,90 @@
+{
+  "posts": [
+    "/api/studio",
+    "/api/studio",
+    "/api/studio",
+    "/api/studio",
+    "/api/studio",
+    "/api/studio",
+    "/api/studio",
+    "/api/studio",
+    "/api/studio",
+    "/api/studio",
+    "/api/studio"
+  ],
+  "summaries": [
+    {
+      "total": 2,
+      "scored": 2,
+      "correct": 2,
+      "failed": 0,
+      "cancelled": 0,
+      "durationMs": 1,
+      "costUsd": 0,
+      "classes": [
+        {
+          "label": "P1",
+          "total": 1,
+          "correct": 1
+        },
+        {
+          "label": "P0",
+          "total": 1,
+          "correct": 1
+        }
+      ]
+    },
+    {
+      "total": 2,
+      "scored": 2,
+      "correct": 1,
+      "failed": 0,
+      "cancelled": 0,
+      "durationMs": 0,
+      "costUsd": 0,
+      "classes": [
+        {
+          "label": "P1",
+          "total": 1,
+          "correct": 1
+        },
+        {
+          "label": "P0",
+          "total": 1,
+          "correct": 0
+        }
+      ]
+    },
+    {
+      "total": 2,
+      "scored": 2,
+      "correct": 2,
+      "failed": 0,
+      "cancelled": 0,
+      "durationMs": 0,
+      "costUsd": 0,
+      "classes": [
+        {
+          "label": "P1",
+          "total": 1,
+          "correct": 1
+        },
+        {
+          "label": "P0",
+          "total": 1,
+          "correct": 1
+        }
+      ]
+    }
+  ],
+  "regression": [
+    {
+      "title": "数据丢失",
+      "description": "保存后记录消失",
+      "answer": "P0"
+    }
+  ],
+  "restored": true,
+  "replay": false,
+  "errors": []
+}

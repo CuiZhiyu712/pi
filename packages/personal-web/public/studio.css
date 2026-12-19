@@ -1,0 +1,34 @@
+.feature-rail { overflow-y: auto; }
+.studio { overflow-wrap: anywhere; }
+.studio fieldset { min-width: 0; border: 0; margin: 0; padding: 0; }
+.studio label { display: block; min-width: 0; margin: 10px 0 4px; font-weight: 550; }
+.studio :is(input:not([type=checkbox]), select, textarea) {
+  display: block; width: 100%; min-width: 0; min-height: 38px; padding: 7px 10px;
+  border: 1px solid var(--line-strong); border-radius: var(--radius-small);
+  background: var(--surface); color: var(--text); font: inherit; font-weight: 400;
+}
+.studio textarea { resize: vertical; }
+.studio p { margin: 7px 0; }
+.studio summary { cursor: pointer; padding: 8px 0; color: var(--accent); }
+.studio pre {
+  padding: 12px; white-space: pre-wrap; background: var(--surface-subtle); max-height: 300px;
+  overflow: auto; font: 13px/1.6 Consolas, monospace; border-radius: var(--radius-small);
+}
+.studio-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 22px; }
+.studio-grid > div { min-width: 0; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius-medium); }
+.studio-grid > div > h3:first-child { margin-top: 0; }
+.studio-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 14px 0; }
+.studio-toolbar select { flex: 1 1 190px; }
+.studio-pair { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 6px 12px; align-items: center; }
+#studio-status { position: sticky; z-index: 1; top: 0; background: var(--page); padding: 6px 0; }
+.studio [role=status].failed { color: var(--danger); }
+#studio-results details { border-bottom: 1px solid var(--line); }
+#studio-stop { position: sticky; bottom: 10px; }
+#studio-results { max-height: 440px; overflow: auto; }
+#studio-batch { margin: 24px 0; border-top: 1px solid var(--line); }
+.studio-batch-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 12px; }
+.studio-batch-fields > div { min-width: 0; }
+#studio-batch-items { max-height: 55vh; overflow: auto; margin: 12px 0; }
+#studio-batch-items details { border-bottom: 1px solid var(--line); }
+#studio-batch-items .batch-regressed { color: var(--danger); font-weight: 600; }
+#studio-regression { margin-top: 8px; }

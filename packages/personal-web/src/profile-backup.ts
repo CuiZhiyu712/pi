@@ -11,6 +11,7 @@ const scopes = [
 	"workbench",
 	"projects",
 	"history",
+	"studio",
 	"snapshots",
 	"ml/datasets",
 	"ml/evaluation",

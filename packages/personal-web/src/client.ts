@@ -27,6 +27,7 @@ import { mountPlatformPanel } from "./platform-client.ts";
 import { mountProjectPanel } from "./project-client.ts";
 import { mountResourcePanel } from "./resource-client.ts";
 import type { ChatMessage, TraceRecord, WorkbenchSnapshot } from "./shared.ts";
+import { mountStudio } from "./studio/client.ts";
 import { isWorkspacePage, WorkspaceNavigation, workspacePages } from "./workspace-navigation.ts";
 
 type DetailTab = "overview" | "input" | "output" | "timing";
@@ -87,6 +88,7 @@ const evaluationPanel = mountEvaluationPanel();
 const projectPanel = mountProjectPanel();
 const resourcePanel = mountResourcePanel(get("project-form", "form"));
 const deliveryPanel = mountDeliveryPanel();
+const studio = mountStudio((page) => workspaceNavigation.navigate(page));
 const allowToolRequests = get("allow-tool-requests", "input");
 const workspaceNavigation = new WorkspaceNavigation(
 	{
@@ -100,7 +102,13 @@ const workspaceNavigation = new WorkspaceNavigation(
 				resourcePanel.deactivate();
 			},
 		},
-		"agent-data": platformPanel,
+		studio: { activate: studio.activate },
+		"agent-data": {
+			activate() {
+				studio.activate();
+				platformPanel.activate();
+			},
+		},
 		"ml-data": mlPanel,
 		"agent-evaluation": evaluationPanel,
 		"ml-evaluation": {
@@ -221,6 +229,7 @@ function renderControls(): void {
 	const run = snapshot && runPresentation(snapshot);
 	const busy = pending || !!run?.busy;
 	resourcePanel.update(connected ? snapshot?.epoch : undefined, busy);
+	studio.update(connected ? snapshot : undefined);
 	allowToolRequests.disabled = busy || !connected;
 	get("new-session", "button").disabled = busy || !snapshot || !connected;
 	get("session-rename", "button").disabled = busy || !snapshot || !connected;

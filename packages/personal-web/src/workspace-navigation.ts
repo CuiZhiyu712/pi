@@ -3,6 +3,7 @@
 /** Identifies every workspace page available from the feature rail. */
 export const workspacePages = [
 	"conversation",
+	"studio",
 	"agent-data",
 	"ml-data",
 	"agent-evaluation",

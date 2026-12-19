@@ -1,0 +1,25 @@
+{
+  "posts": [
+    "/api/studio",
+    "/api/studio",
+    "/api/studio",
+    "/api/studio",
+    "/api/studio",
+    "/api/studio",
+    "/api/studio",
+    "/api/studio"
+  ],
+  "draft": "{\"severity\":\"P1\"}",
+  "published": "{\"severity\":\"P0\"}",
+  "grants": [
+    {
+      "field": "title",
+      "alias": "issue"
+    }
+  ],
+  "activeVersion": 1,
+  "trials": 2,
+  "restored": true,
+  "replay": false,
+  "errors": []
+}

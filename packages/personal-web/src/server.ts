@@ -17,6 +17,7 @@ import { MlDataError } from "./ml/types.ts";
 import { OpikIntegration } from "./platforms/integration.ts";
 import { ProjectConfigError } from "./project-store.ts";
 import { ServiceError, safeError, WorkbenchService } from "./service.ts";
+import { StudioError } from "./studio/store.ts";
 
 const standardJsonBodyLimit = { bytes: 64 * 1024, description: "64 KiB" };
 const mlflowJsonBodyLimit = { bytes: 16 * 1024, description: "16 KiB" };
@@ -51,7 +52,12 @@ export type WorkbenchHttpPort = Pick<
 	| "setModel"
 	| "rename"
 > &
-	Partial<Pick<WorkbenchService, "projects" | "decide" | "runChecks" | "history" | "resourcePage" | "setResource">>;
+	Partial<
+		Pick<
+			WorkbenchService,
+			"projects" | "decide" | "runChecks" | "history" | "resourcePage" | "setResource" | "studio"
+		>
+	>;
 
 /** Start a loopback host with bounded event writes and explicit shutdown ownership. */
 export async function startServer(options: ServerOptions): Promise<{ url: string; close: () => Promise<void> }> {
@@ -120,6 +126,34 @@ export async function startServer(options: ServerOptions): Promise<{ url: string
 		if (path.includes("\\") || path.includes("\0") || path.split("/").includes(".."))
 			throw new ServiceError(403, "Invalid path");
 		assertNotClosing();
+		if (path === "/api/studio") {
+			if (!service.studio) throw new ServiceError(503, "未启用智能体工作区。");
+			if (request.method === "GET") {
+				const page = await service.studio.read();
+				assertNotClosing();
+				json(response, 200, page);
+				return;
+			}
+			if (request.method !== "POST") throw new ServiceError(405, "Method not allowed");
+			if (request.headers.origin !== `http://${host}` || request.headers["sec-fetch-site"] !== "same-origin")
+				throw new ServiceError(403, "请从当前工作台操作。");
+			if (!/^application\/json(?:\s*;|$)/i.test(request.headers["content-type"] ?? ""))
+				throw new ServiceError(415, "Content-Type must be application/json");
+			const body = await readBody(request, { bytes: 8 * 1024 * 1024, description: "8 MiB" });
+			assertNotClosing();
+			if (response.destroyed) return;
+			const controller = new AbortController();
+			const cancel = () => controller.abort();
+			response.once("close", cancel);
+			try {
+				const page = await service.studio.request(body, controller.signal);
+				assertNotClosing();
+				if (!response.destroyed) json(response, 200, page);
+			} finally {
+				response.off("close", cancel);
+			}
+			return;
+		}
 		if (isMlflowRoute(path)) {
 			const abortController = new AbortController();
 			const abort = () => abortController.abort();
@@ -605,7 +639,8 @@ function stringField(body: Record<string, unknown>, name: string, limit: number)
 }
 
 function httpStatus(error: unknown): number {
-	if (error instanceof ServiceError || error instanceof ProjectConfigError) return error.status;
+	if (error instanceof ServiceError || error instanceof ProjectConfigError || error instanceof StudioError)
+		return error.status;
 	if (error instanceof MlIntegrationError || error instanceof MlDataError) return error.status;
 	if (error instanceof MLPlatformError) return error.status >= 400 && error.status <= 599 ? error.status : 503;
 	return 500;
