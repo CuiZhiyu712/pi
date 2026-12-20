@@ -1,0 +1,19 @@
+[Unit]
+Description=Isolated document extraction
+[Service]
+DynamicUser=yes
+ExecStart=/usr/bin/python3 -I /opt/agent-portal/parser.py
+StandardInput=socket
+StandardOutput=socket
+StandardError=null
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateNetwork=yes
+PrivateDevices=yes
+PrivateTmp=yes
+InaccessiblePaths=/etc/personal-agent /var/lib/private /var/backups /run/credentials
+RestrictAddressFamilies=none
+MemoryMax=192M
+TasksMax=8
+RuntimeMaxSec=12

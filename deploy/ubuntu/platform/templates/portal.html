@@ -1,0 +1,42 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>个人智能体 · 账户中心</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5fa;color:#172944;font:16px/1.6 system-ui}
+main{max-width:880px;margin:6vh auto;padding:20px}section{background:white;border:1px solid #dde5ee;border-radius:18px;padding:24px;margin:18px 0}
+.login{max-width:410px;margin:14vh auto}input,textarea,select,a,button{padding:11px 14px;font:inherit;border:1px solid #bdcad9;border-radius:9px;max-width:100%}
+input,textarea,select{background:#f9fbfe;min-width:0;flex:1}textarea,.login input,.login button{display:block;width:100%;margin:10px 0}
+button,a{background:#1958bb;color:white;text-decoration:none;border:none;cursor:pointer}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}small{color:#526881}h1,h2{margin:0 0 12px}h2{font-size:20px}
+details{padding:12px 0;border-top:1px solid #e5eaf1}summary{cursor:pointer}article{white-space:pre-wrap;overflow-wrap:anywhere}
+</style><main>
+{% if not g.user %}
+<section class="login"><small>PERSONAL AGENT</small><h1>登录工作台</h1>
+<form method="post" action="/account/login">
+<label>用户名<input name="name" autocomplete="username" required></label>
+<label>密码<input type="password" name="password" autocomplete="current-password" required></label>
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}<button>登录</button></form></section>
+{% else %}
+<div class="row"><strong>{{ g.user }} · {{ '管理员' if g.admin else '成员' if g.member else '只读用户' }}</strong>
+{% if g.member %}<a href="/account/spaces/">私人工作台</a>{% endif %}
+{% if g.admin %}<a href="/">管理工作台</a>{% endif %}
+<form method="post" action="/account/logout"><button>退出登录</button></form></div>
+<section><h2>共享知识库</h2>
+<form method="post" class="row"><input name="q" value="{{ query }}" placeholder="按字词相似度搜索" maxlength="250"><button>搜索</button></form>
+{% for id,title,body in docs %}<details><summary>{{ title }}</summary><article>{{ body }}</article>
+{% if g.admin %}<form method="post" action="/account/docs"><button name="remove" value="{{ id }}">删除文档</button></form>{% endif %}
+</details>{% else %}<p>暂无文档</p>{% endfor %}
+{% if g.admin %}<details><summary>发布文档</summary><small>所有已登录用户均可阅读，请勿发布私密数据。</small>
+<form method="post" action="/account/docs"><input name="title" placeholder="标题" required maxlength="100">
+<textarea name="body" rows="6" required maxlength="12000" placeholder="粘贴正文"></textarea><button>发布</button></form></details>{% endif %}</section>
+{% if g.admin %}<section><h2>知识库问答</h2>
+<small>提问会把问题和最多三篇匹配文档的摘录发送给 DeepSeek，产生 API 费用。刷新页面可查看结果。</small>
+<form method="post" action="/account/ask" class="row"><input name="question" required maxlength="500" placeholder="根据共享文档提问"><button>提问</button></form>
+{% for question,status,answer,sources in questions %}<details open><summary>{{ question }}</summary>
+<article>{{ answer or '处理中，请稍后刷新' }}</article><small>{{ (sources or [])|join(' · ') }}</small></details>{% endfor %}
+</section><section><h2>用户与权限</h2>
+{% for name,role,enabled in accounts %}<p>{{ name }} · {{ ('管理员' if role=='admin' else '成员' if role=='member' else '只读用户') if enabled else '已停用' }}</p>{% endfor %}
+<small>输入已有用户名可重置密码并修改角色，原有登录将失效。管理员可以读取对话、执行命令和调用外部工具。停用无需填写密码。</small>
+<form method="post" action="/account/users" class="row"><input name="name" required placeholder="用户名" pattern="[A-Za-z0-9_\-]{3,32}">
+<input name="password" type="password" minlength="14" maxlength="128" autocomplete="new-password" placeholder="新密码，至少 14 位">
+<select name="role"><option value="reader">只读用户</option><option value="member">成员</option><option value="admin">管理员</option><option value="disabled">停用</option></select><button>保存</button></form></section>{% endif %}
+{% endif %}</main></html>

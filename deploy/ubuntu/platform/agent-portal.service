@@ -1,0 +1,19 @@
+[Unit]
+Description=Personal Agent login and knowledge portal
+After=postgresql.service redis-server.service
+[Service]
+DynamicUser=yes
+Group=www-data
+WorkingDirectory=/opt/agent-portal
+RuntimeDirectory=agent-portal
+RuntimeDirectoryMode=0750
+LoadCredential=postgres:/etc/personal-agent/postgres.password
+LoadCredential=redis:/etc/personal-agent/redis.password
+ExecStart=/usr/bin/gunicorn -w 2 --umask 007 --bind unix:/run/agent-portal/http.sock gateway:app
+Restart=on-failure
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+MemoryMax=384M
+[Install]
+WantedBy=multi-user.target

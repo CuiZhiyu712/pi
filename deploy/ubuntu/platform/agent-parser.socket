@@ -1,0 +1,10 @@
+[Unit]
+Description=Personal Agent document extraction socket
+[Socket]
+ListenStream=/run/agent-parser.sock
+SocketGroup=www-data
+SocketMode=0660
+Accept=yes
+MaxConnections=2
+[Install]
+WantedBy=sockets.target

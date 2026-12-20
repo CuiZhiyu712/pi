@@ -1,0 +1,17 @@
+[Unit]
+Description=Personal Agent knowledge queue
+After=postgresql.service redis-server.service
+[Service]
+DynamicUser=yes
+WorkingDirectory=/opt/agent-portal
+LoadCredential=postgres:/etc/personal-agent/postgres.password
+LoadCredential=redis:/etc/personal-agent/redis.password
+LoadCredential=deepseek:/etc/personal-agent-deepseek.key
+ExecStart=/usr/bin/python3 worker.py
+Restart=always
+RestartSec=5
+PrivateTmp=yes
+ProtectHome=yes
+MemoryMax=192M
+[Install]
+WantedBy=multi-user.target
