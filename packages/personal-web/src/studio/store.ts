@@ -1,4 +1,4 @@
-// Atomic, workspace-local studio catalog. A revision covers drafts, immutable versions and the recent trial log.
+// Atomic workspace catalog. A revision covers drafts, immutable versions, evaluations and chain runs.
 import { createHash, randomUUID } from "node:crypto";
 import { lstat, mkdir, open, readFile, realpath, rename, unlink } from "node:fs/promises";
 import { join, resolve } from "node:path";
@@ -17,15 +17,33 @@ import {
 	str,
 	union,
 } from "@earendil-works/pi-schema";
-import type { AgentDraft, BatchReport, Change, DatasetVersion, StudioPage, Trial } from "./types.ts";
+import {
+	attemptLimit,
+	chainBatchLimit,
+	chainRunLimit,
+	chainSchema,
+	externalId,
+	isTerminal,
+	retainChainBatches,
+	retainChainRuns,
+	studioSchemas,
+	validChains,
+} from "./chain-store.ts";
+import type {
+	AgentDraft,
+	BatchReport,
+	ChainRun,
+	ChainSpec,
+	Change,
+	DatasetVersion,
+	StudioPage,
+	Trial,
+} from "./types.ts";
 
 const sectionLimit = 8 * 1024 * 1024;
+const workspaceLimit = sectionLimit * 7;
 const trialLimit = 100;
-const id = str({ pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$" });
-const labelPattern = "^[^\\s\\x00-\\x1f](?:[^\\x00-\\x1f]*[^\\s\\x00-\\x1f])?$";
-const name = str({ minLength: 1, maxLength: 100, pattern: labelPattern });
-const field = str({ minLength: 1, maxLength: 64, pattern: labelPattern });
-const version = int({ minimum: 1 });
+const { id, labelPattern, name, field, version, rule } = studioSchemas;
 const modelKey = str({ minLength: 1, maxLength: 256, pattern: labelPattern });
 const format = oneOf(["json", "text"]);
 const draft = obj({
@@ -56,28 +74,26 @@ const changeSchema = compile(
 		obj({ kind: lit("activate"), agentId: id, version }),
 	]),
 );
+const row = int({ minimum: 0, maximum: 99 });
 const result = {
 	costUsd: opt(num({ minimum: 0 })),
 	lookups: opt(arr(field, { maxItems: 1 })),
-	row: int({ minimum: 0, maximum: 99 }),
 	durationMs: num({ minimum: 0 }),
 	status: oneOf(["succeeded", "failed", "cancelled"]),
 	output: str({ maxLength: 8192 }),
 	error: opt(str({ maxLength: 8192 })),
 };
 const startedAt = int({ minimum: 0 });
-const trialSchema = obj({ id, agentId: id, version: nullable(version), config: draft, startedAt, ...result });
+const trialSchema = obj({ id, agentId: id, version: nullable(version), config: draft, startedAt, row, ...result });
 const count = int({ minimum: 0, maximum: 100 });
+const score = obj({ kind: oneOf(["correct", "wrong", "invalid"]), expected: str(), actual: str() });
 const reportSchema = obj({
 	id,
 	agentId: id,
 	version,
 	startedAt,
-	rule: obj({ kind: oneOf(["classification", "engineering"]), answer: field, key: str({ maxLength: 64 }) }),
-	items: arr(
-		obj({ ...result, score: obj({ kind: oneOf(["correct", "wrong", "invalid"]), expected: str(), actual: str() }) }),
-		{ minItems: 1, maxItems: 100 },
-	),
+	rule,
+	items: arr(obj({ ...result, row, score }), { minItems: 1, maxItems: 100 }),
 	summary: obj({
 		total: count,
 		correct: count,
@@ -88,6 +104,20 @@ const reportSchema = obj({
 		costUsd: opt(num({ minimum: 0 })),
 		classes: arr(obj({ label: str(), total: count, correct: count }), { maxItems: 100 }),
 	}),
+});
+const step = int({ minimum: 0, maximum: 9 });
+const runSchema = obj({
+	id,
+	chainId: id,
+	externalRunId: opt(externalId),
+	row,
+	startedAt,
+	status: oneOf(["running", "waiting", "paused", "retry", "failed", "cancelled", "succeeded"]),
+	next: int({ minimum: 0, maximum: 10 }),
+	attempts: arr(obj({ step, startedAt, ...result }), { maxItems: attemptLimit }),
+	approvals: arr(step, { maxItems: 10 }),
+	result: opt(str({ maxLength: 8192 })),
+	score: opt(score),
 });
 const envelope = compile(
 	obj({
@@ -101,6 +131,13 @@ const envelope = compile(
 			datasets: arr(obj({ ...dataset, id, version })),
 			trials: arr(trialSchema, { maxItems: trialLimit }),
 			reports: opt(arr(reportSchema, { maxItems: 100 })),
+			chains: opt(arr(chainSchema)),
+			chainRuns: opt(arr(runSchema, { maxItems: chainRunLimit })),
+			chainBatches: opt(
+				arr(obj({ id, chainId: id, runs: arr(runSchema, { minItems: 1, maxItems: 100 }) }), {
+					maxItems: chainBatchLimit,
+				}),
+			),
 		}),
 	}),
 );
@@ -133,6 +170,64 @@ export class StudioStore {
 	async change(revision: string, input: unknown): Promise<StudioPage> {
 		if (!changeSchema.check(input)) throw new StudioError(400, "智能体或数据格式无效，请检查必填项和预算。");
 		return this.update(revision, (page) => apply(page, input));
+	}
+
+	publishChain(revision: string, spec: ChainSpec, datasetId?: string): Promise<StudioPage> {
+		return this.update(revision, (page) => {
+			// Publish all bindings in this revision without activating versions or replacing drafts.
+			const steps = datasetId
+				? spec.steps.map((step) => {
+						const agent = page.agents.find((item) => item.id === step.agentId);
+						const source = agent?.versions[step.version - 1];
+						if (!agent || !source) throw new StudioError(400, "找不到步骤对应的智能体版本。");
+						const config = { ...source.config, datasetId };
+						let match = agent.versions.find((item) => equal(item.config, config));
+						if (!match) {
+							match = { version: agent.versions.length + 1, config };
+							agent.versions.push(match);
+						}
+						return { ...step, version: match.version };
+					})
+				: spec.steps;
+			page.chains ??= [];
+			const previous = page.chains.find((chain) => chain.name === spec.name);
+			page.chains.unshift({ ...spec, steps, id: randomUUID(), version: (previous?.version ?? 0) + 1 });
+		});
+	}
+
+	saveChainRun(revision: string, run: ChainRun, batchId?: string): Promise<StudioPage> {
+		return this.update(revision, (page) => {
+			const batch = page.chainBatches?.find((item) => item.id === batchId);
+			const runs = batchId ? (batch?.runs ?? []) : (page.chainRuns ?? []);
+			const previous = runs.find((item) => item.id === run.id);
+			if (
+				previous &&
+				(isTerminal(previous) ||
+					previous.chainId !== run.chainId ||
+					previous.externalRunId !== run.externalRunId ||
+					previous.row !== run.row ||
+					previous.startedAt !== run.startedAt ||
+					previous.attempts.some((attempt, index) => !equal(attempt, run.attempts[index])) ||
+					previous.approvals.some((step, index) => run.approvals[index] !== step))
+			)
+				throw new StudioError(409, "执行记录已结束，或任务链、样本、历史步骤及审批记录发生变化。");
+			if (batchId) {
+				if (previous ? previous !== runs.at(-1) : run.row !== runs.length)
+					throw new StudioError(409, "批次进度已变化。");
+				runs[run.row] = run;
+				const batches = [
+					{ id: batchId, chainId: run.chainId, runs },
+					...(page.chainBatches ?? []).filter((item) => item.id !== batchId),
+				];
+				const retained = retainChainBatches(page, batches, sectionLimit * 2);
+				if (!retained) throw new StudioError(400, "任务链批次已满，请先取消未完成的批次或缩短输出。");
+				page.chainBatches = retained;
+				return;
+			}
+			const retained = retainChainRuns([run, ...runs.filter((item) => item.id !== run.id)], sectionLimit);
+			if (!retained) throw new StudioError(400, "执行记录已满，请先完成或取消其他任务链。");
+			page.chainRuns = retained;
+		});
 	}
 
 	async record(revision: string, trial: Trial): Promise<StudioPage> {
@@ -212,12 +307,22 @@ export class StudioStore {
 					if (!envelope.check(data) || !validRelations(page))
 						throw new StudioError(400, "数据字段、授权映射或版本无效。");
 					if (
-						Buffer.byteLength(JSON.stringify({ ...data, page: { ...page, trials: [], reports: undefined } })) >
-						sectionLimit
+						Buffer.byteLength(
+							JSON.stringify({
+								...data,
+								page: {
+									...page,
+									trials: [],
+									reports: undefined,
+									chainRuns: undefined,
+									chainBatches: undefined,
+								},
+							}),
+						) > sectionLimit
 					)
-						throw new StudioError(400, "智能体和数据集已超过 8 MiB。");
+						throw new StudioError(400, "智能体、任务链模板和数据集已超过 8 MiB。");
 					const content = JSON.stringify(data);
-					if (Buffer.byteLength(content) > sectionLimit * 4) throw new StudioError(400, "工作区超过 32 MiB。");
+					if (Buffer.byteLength(content) > workspaceLimit) throw new StudioError(400, "工作区超过 56 MiB。");
 					await file.writeFile(content);
 					await file.sync();
 				} finally {
@@ -273,9 +378,9 @@ async function load(path: string, workspace: string): Promise<StudioPage> {
 		if (!fsCode(error, "ENOENT")) throw error;
 	});
 	if (!info) return { revision: "0", agents: [], datasets: [], trials: [] };
-	if (!info.isFile() || info.nlink !== 1 || info.size > sectionLimit * 4) throw new Error();
+	if (!info.isFile() || info.nlink !== 1 || info.size > workspaceLimit) throw new Error();
 	const bytes = await readFile(path);
-	if (bytes.length > sectionLimit * 4) throw new Error();
+	if (bytes.length > workspaceLimit) throw new Error();
 	const saved: unknown = JSON.parse(new TextDecoder("utf8", { fatal: true }).decode(bytes));
 	if (!envelope.check(saved) || saved.workspace !== workspace || !validRelations(saved.page)) throw new Error();
 	return saved.page;
@@ -366,7 +471,7 @@ function validRelations(page: StudioPage) {
 			return false;
 		trials.add(trial.id);
 	}
-	return true;
+	return validChains(page, datasets);
 }
 
 function fsCode(error: unknown, code: string) {

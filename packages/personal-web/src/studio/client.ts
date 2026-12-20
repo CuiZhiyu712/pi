@@ -2,6 +2,7 @@
 // One in-memory editor shares immutable dataset versions with the Agent data page.
 import type { ModelOption, WorkbenchSnapshot } from "../shared.ts";
 import { mountBatch } from "./batch-client.ts";
+import { mountChain } from "./chain-client.ts";
 import type { AgentDraft, DatasetVersion, FieldRole, StudioPage, StudioRequest } from "./types.ts";
 
 const roles: Record<FieldRole, string> = {
@@ -112,6 +113,7 @@ export function mountStudio(navigate: (page: "agent-data" | "studio") => void) {
 		version.value ? current()?.versions.find((v) => v.version === Number(version.value))?.config : current()?.draft;
 	const selected = (id?: string) => page?.datasets.find((d) => d.id === id);
 	const batch = mountBatch(editor, send, preview);
+	const chain = mountChain(editor, send, preview);
 
 	function notice(text: string, failed = false) {
 		for (const id of ["status", "data-status"]) {
@@ -247,6 +249,14 @@ export function mountStudio(navigate: (page: "agent-data" | "studio") => void) {
 		const item = current();
 		dirty = !!initial;
 		populate(item?.draft ?? initial ?? { ...ticketTemplate(), name: "", instructions: "" });
+		renderVersions(selectedVersion);
+		showVersion();
+		showTrials();
+		batch(page, item, action);
+	}
+
+	function renderVersions(selectedVersion: string) {
+		const item = current();
 		version.replaceChildren(
 			new Option("已保存草稿", ""),
 			...(item?.versions ?? []).map(
@@ -254,9 +264,6 @@ export function mountStudio(navigate: (page: "agent-data" | "studio") => void) {
 			),
 		);
 		version.value = selectedVersion;
-		showVersion();
-		showTrials();
-		batch(page, item, action);
 	}
 
 	function showTrials() {
@@ -288,10 +295,23 @@ export function mountStudio(navigate: (page: "agent-data" | "studio") => void) {
 		if (request || !connected) return;
 		const pending = new AbortController();
 		request = pending;
-		stop.hidden = body?.kind !== "run" && body?.kind !== "evaluate";
-		stop.textContent = body?.kind === "evaluate" ? "停止评测" : "停止试跑";
+		const runningChain =
+			body?.kind === "chain-start" ||
+			body?.kind === "chain-resume" ||
+			body?.kind === "chain-batch-start" ||
+			body?.kind === "chain-batch-resume";
+		stop.hidden = !runningChain && body?.kind !== "run" && body?.kind !== "evaluate";
+		stop.textContent = runningChain ? "停止任务链" : body?.kind === "evaluate" ? "停止评测" : "停止试跑";
 		controls();
-		notice(body?.kind === "run" ? "试跑中…" : body?.kind === "evaluate" ? "正在逐行评测…" : "正在读取或保存…");
+		notice(
+			runningChain
+				? "正在执行任务链…"
+				: body?.kind === "run"
+					? "试跑中…"
+					: body?.kind === "evaluate"
+						? "正在逐行评测…"
+						: "正在读取或保存…",
+		);
 		try {
 			const response = await fetch("/api/studio", {
 				signal: pending.signal,
@@ -311,8 +331,25 @@ export function mountStudio(navigate: (page: "agent-data" | "studio") => void) {
 			// The same-origin studio service owns the successful DTO.
 			page = json as StudioPage;
 			renderData();
+			chain(page, body);
 			switch (body?.kind) {
+				case "chain-rebind":
+					renderVersions(version.value);
+					batch(page, current(), body.kind);
+					notice("复测版本已发布。请核对步骤与数据，再点击评测全部样本。");
+					break;
+				case "chain-batch-start":
+				case "chain-batch-resume":
+				case "chain-batch-cancel":
+				case "chain-publish":
+				case "chain-start":
+				case "chain-resume":
+				case "chain-cancel":
+					batch(page, current(), body.kind);
+					notice(body.kind === "chain-publish" ? "任务链已发布。" : "任务链状态已更新，请查看运行记录。");
+					break;
 				case "evaluate":
+				case "chain-regression":
 				case "regression":
 					batch(page, current(), body.kind);
 					notice(body.kind === "evaluate" ? "评测已结束，请查看评测报告。" : "回归集已保存，可在数据授权中选用。");
@@ -484,6 +521,7 @@ export function mountStudio(navigate: (page: "agent-data" | "studio") => void) {
 				request?.abort();
 				request = undefined;
 				page = undefined;
+				chain(undefined);
 				models = state.models;
 				agentId = "";
 				rows.value = "";

@@ -17,6 +17,7 @@ import { MlDataError } from "./ml/types.ts";
 import { OpikIntegration } from "./platforms/integration.ts";
 import { ProjectConfigError } from "./project-store.ts";
 import { ServiceError, safeError, WorkbenchService } from "./service.ts";
+import { listDeerflow, readDeerflow } from "./studio/deerflow.ts";
 import { StudioError } from "./studio/store.ts";
 
 const standardJsonBodyLimit = { bytes: 64 * 1024, description: "64 KiB" };
@@ -126,6 +127,26 @@ export async function startServer(options: ServerOptions): Promise<{ url: string
 		if (path.includes("\\") || path.includes("\0") || path.split("/").includes(".."))
 			throw new ServiceError(403, "Invalid path");
 		assertNotClosing();
+		if (path === "/api/studio/deerflow") {
+			if (!service.studio) throw new ServiceError(503, "未启用智能体工作区。");
+			if (request.method !== "GET") throw new ServiceError(405, "Method not allowed");
+			if (request.headers["sec-fetch-site"] !== "same-origin") throw new ServiceError(403, "请从当前工作台操作。");
+			const params = new URLSearchParams(request.url.slice(rawPath.length));
+			const id = params.get("id");
+			if (params.size !== (id === null ? 0 : 1)) throw new ServiceError(400, "仅支持按编号查看工程运行。");
+			const controller = new AbortController();
+			const cancel = () => controller.abort();
+			response.once("close", cancel);
+			try {
+				const result =
+					id === null ? await listDeerflow(controller.signal) : await readDeerflow(id, controller.signal);
+				assertNotClosing();
+				if (!response.destroyed) json(response, 200, result);
+			} finally {
+				response.off("close", cancel);
+			}
+			return;
+		}
 		if (path === "/api/studio") {
 			if (!service.studio) throw new ServiceError(503, "未启用智能体工作区。");
 			if (request.method === "GET") {

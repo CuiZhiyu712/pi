@@ -1,0 +1,71 @@
+{
+  "revision": "b4593c8",
+  "status": "COMPLETED",
+  "verification": [
+    {
+      "attempt": 1,
+      "phaseIndex": 0,
+      "phase": "COMPILE",
+      "processOutcome": "EXITED",
+      "exitCode": 0,
+      "tests": 0,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "attempt": 1,
+      "phaseIndex": 1,
+      "phase": "MODULE_TESTS",
+      "processOutcome": "EXITED",
+      "exitCode": 1,
+      "tests": 1,
+      "failures": 1,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "attempt": 2,
+      "phaseIndex": 0,
+      "phase": "COMPILE",
+      "processOutcome": "EXITED",
+      "exitCode": 0,
+      "tests": 0,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "attempt": 2,
+      "phaseIndex": 1,
+      "phase": "MODULE_TESTS",
+      "processOutcome": "EXITED",
+      "exitCode": 0,
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "attempt": 2,
+      "phaseIndex": 2,
+      "phase": "FULL_VERIFY",
+      "processOutcome": "EXITED",
+      "exitCode": 0,
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  ],
+  "repairs": 1,
+  "patch": {
+    "version": 1,
+    "contentBytes": 337,
+    "sha256": "dedcafea7119dd8925f03d212095fd602a3684d61bb4be3a0e8f9a84b8d6ff2d",
+    "reason": null
+  },
+  "original": 2,
+  "final": 4,
+  "browserErrors": []
+}

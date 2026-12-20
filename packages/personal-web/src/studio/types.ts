@@ -42,12 +42,71 @@ export interface Trial extends TrialResult {
 	startedAt: number;
 }
 export interface StudioPage {
+	chains?: Chain[];
+	chainRuns?: ChainRun[];
+	chainBatches?: ChainBatch[];
 	reports?: BatchReport[];
 	revision: string;
 	agents: AgentDesign[];
 	datasets: DatasetVersion[];
 	trials: Trial[];
 }
+
+export interface ChainStep {
+	agentId: string;
+	version: number;
+	previousAlias: string;
+	confirmAfter: boolean;
+	onFailure: "pause" | "stop";
+}
+export interface ChainSpec {
+	name: string;
+	steps: ChainStep[];
+	rule: ScoreRule | null;
+}
+export interface Chain extends ChainSpec {
+	id: string;
+	version: number;
+}
+export interface ChainAttempt extends TrialResult {
+	step: number;
+	startedAt: number;
+}
+export interface ChainRun {
+	externalRunId?: string;
+	id: string;
+	chainId: string;
+	row: number;
+	startedAt: number;
+	status: "running" | "waiting" | "paused" | "retry" | "failed" | "cancelled" | "succeeded";
+	next: number;
+	attempts: ChainAttempt[];
+	approvals: number[];
+	result?: string;
+	score?: Score;
+}
+export interface ChainBatch {
+	id: string;
+	chainId: string;
+	runs: ChainRun[];
+}
+export type ChainAction =
+	| { kind: "chain-rebind"; chainId: string; datasetId: string }
+	| { kind: "chain-regression"; batchId: string; rows: number[]; name: string }
+	| { kind: "chain-batch-start"; chainId: string; confirmModel: boolean }
+	| { kind: "chain-batch-resume"; batchId: string; confirmModel: boolean; approve: boolean }
+	| { kind: "chain-batch-cancel"; batchId: string }
+	| { kind: "chain-publish"; spec: ChainSpec }
+	| {
+			kind: "chain-start";
+			chainId: string;
+			row: number;
+			confirmModel: boolean;
+			singleStep: boolean;
+			externalRunId?: string;
+	  }
+	| { kind: "chain-resume"; runId: string; confirmModel: boolean; singleStep: boolean; approve: boolean }
+	| { kind: "chain-cancel"; runId: string };
 
 export interface ScoreRule {
 	kind: "classification" | "engineering";
@@ -90,6 +149,7 @@ export type Change =
 	| { kind: "activate"; agentId: string; version: number };
 export type StudioRequest = { revision: string } & (
 	| Change
+	| ChainAction
 	| { kind: "evaluate"; agentId: string; version: number; rule: ScoreRule; confirmModel: boolean }
 	| { kind: "regression"; reportId: string; rows: number[]; name: string }
 	| {

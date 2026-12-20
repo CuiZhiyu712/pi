@@ -102,8 +102,8 @@ export const roadmap: RoadmapStage[] = [
 	{
 		id: "6",
 		title: "阶段 6 · 可复用任务链",
-		status: "planned",
-		description: "组合多个步骤，按需接入外部智能体，保存并评测整条任务链。",
+		status: "complete",
+		description: "串联已发布的智能体，在确认点恢复，保存并评测最终输出。可选关联 DeerFlow Java 运行编号。",
 		acceptance: ["检查步骤输入输出", "中断后按步骤恢复", "整链评测与追溯"],
 	},
 ];

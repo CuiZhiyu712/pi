@@ -1,0 +1,47 @@
+{
+  "posts": [
+    "/api/studio",
+    "/api/studio",
+    "/api/studio",
+    "/api/studio",
+    "/api/studio",
+    "/api/studio",
+    "/api/studio",
+    "/api/studio",
+    "/api/studio",
+    "/api/studio",
+    "/api/studio",
+    "/api/studio",
+    "/api/studio",
+    "/api/studio",
+    "/api/studio",
+    "/api/studio",
+    "/api/studio"
+  ],
+  "batch": [
+    "correct",
+    "correct"
+  ],
+  "comparison": "共同评分 2/2 行 · 退步 1 行 · 改进 0 行",
+  "regression": {
+    "name": "工单复测",
+    "rows": 1
+  },
+  "retest": {
+    "kind": "correct",
+    "expected": "P0",
+    "actual": "P0"
+  },
+  "steps": 2,
+  "before": "waiting",
+  "after": "succeeded",
+  "result": "{\"severity\":\"P0\"}",
+  "score": {
+    "kind": "correct",
+    "expected": "P0",
+    "actual": "P0"
+  },
+  "externalRunId": "engineering-1",
+  "replay": false,
+  "errors": []
+}

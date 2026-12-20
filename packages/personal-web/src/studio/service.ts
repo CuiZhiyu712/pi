@@ -2,6 +2,7 @@
 import { randomUUID } from "node:crypto";
 import type { ModelRuntime } from "@earendil-works/pi-coding-agent";
 import { arr, bool, compile, int, lit, nullable, obj, oneOf, str, union } from "@earendil-works/pi-schema";
+import { handleChain } from "./chain-service.ts";
 import { runTrial } from "./runner.ts";
 import { score, summarize } from "./scoring.ts";
 import { StudioError, StudioStore } from "./store.ts";
@@ -58,9 +59,11 @@ export class StudioService {
 		const lifetime = AbortSignal.any([signal, this.shutdown.signal]);
 		lifetime.throwIfAborted();
 		this.operation =
-			action.kind === "run" || action.kind === "evaluate" || action.kind === "regression"
-				? this.run(revision, action, lifetime)
-				: this.store.change(revision, action);
+			typeof action.kind === "string" && action.kind.startsWith("chain-")
+				? handleChain(this.store, revision, action, this.runtime, lifetime)
+				: action.kind === "run" || action.kind === "evaluate" || action.kind === "regression"
+					? this.run(revision, action, lifetime)
+					: this.store.change(revision, action);
 		try {
 			return await this.operation;
 		} finally {

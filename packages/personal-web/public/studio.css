@@ -32,3 +32,8 @@
 #studio-batch-items details { border-bottom: 1px solid var(--line); }
 #studio-batch-items .batch-regressed { color: var(--danger); font-weight: 600; }
 #studio-regression { margin-top: 8px; }
+#studio-chain-panel { border-top: 1px solid var(--line); scroll-margin-top: 60px; }
+#studio-chain-steps > div { align-items: center; border-left: 3px solid var(--accent); margin: 15px 0; padding: 2px 12px 10px; background: var(--surface-subtle); }
+#studio-chain-steps button { justify-self: start; }
+#studio-chain-controls button { margin: 6px 8px 6px 0; }
+#studio-chain-report details { border-bottom: 1px solid var(--line); }
