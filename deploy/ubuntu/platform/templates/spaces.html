@@ -17,8 +17,7 @@ p,article,summary,.row{overflow-wrap:anywhere}article{white-space:pre-wrap}artic
 footer{position:sticky;bottom:8px;box-shadow:0 6px 25px #182d3a0c}
 @media(max-width:740px){main{display:block;margin:12px auto;padding:0 10px}aside .panel{max-height:190px;overflow:auto}footer{position:static}}
 </style>
-<header><strong>Personal Agent　/　私人工作台</strong><span>{{ g.user }}</span><a href="/account/">账户与共享知识库</a>
-<form action="/account/logout" method="post"><button>退出登录</button></form></header>
+{% include "navigation.html" %}
 {% if error %}<main><section class="panel">{{ error }}<p><a href="/account/spaces/">返回工作台</a></p></section></main>
 {% else %}
 <main><aside>
@@ -31,13 +30,24 @@ footer{position:sticky;bottom:8px;box-shadow:0 6px 25px #182d3a0c}
 <nav class="panel"><h3>我的空间</h3>
 {% for id,name in spaces %}<a href="/account/spaces/{{ id }}/" class="{{ 'active' if sid==id }}">{{ name }}</a>{% endfor %}</nav>
 <div class="panel"><h3>历史对话</h3><a href="{{ base }}">＋ 新对话</a>
-{% for id,title in chats %}<a href="{{ base }}{{ id }}/#latest" class="{{ 'active' if cid==id }}">{{ title }}</a>{% endfor %}</div>
+{% for id,title,agent,version,mode in chats %}<a href="{{ base }}{{ id }}/#latest" class="{{ 'active' if cid==id }}">{{ title }}{% if agent %}<br><small>{{ agent }} · v{{ version }}</small>{% endif %}</a>{% endfor %}</div>
 {% endif %}</aside>
 <section>
 {% if not space %}<div class="panel"><h2>创建你的第一个私人空间</h2><p>给智能体设定职责，然后上传资料或开始对话。不同空间的资料和聊天记录独立保存。</p></div>
 {% else %}
 <h2>{{ space[1] }}</h2>
-<details><summary>智能体设置</summary><form method="post" action="{{ base }}settings">
+<div class="panel row">
+{% if selected %}
+<strong>{{ selected[2] or '默认助手' }}{% if selected[3] %} · v{{ selected[3] }}{% endif %}</strong>
+<a href="{{ base }}">切换智能体并新建对话</a>
+{% else %}
+<select name="agent" form="composer" id="agent" aria-label="选择智能体">
+<option value="" data-mode="chat" data-version="">默认助手</option>
+{% for id,name,instruction,mode,version in agents %}<option value="{{ id }}" data-mode="{{ mode }}" data-version="{{ version }}" {% if chosen==id %}selected{% endif %}>{{ name }} · v{{ version }}</option>{% endfor %}
+</select>
+{% endif %}
+<a href="{{ base }}agents">创建或编辑智能体</a></div>
+<details><summary>默认助手设置</summary><form method="post" action="{{ base }}settings">
 <textarea name="instruction" rows="4" maxlength="2000" required>{{ space[2] }}</textarea><button>保存指令</button></form></details>
 <details><summary>私人资料 · {{ docs|length }} 份</summary>
 <p><small>仅保存提取的文本。支持 TXT、Markdown、DOCX 与文字版 PDF，单个文件 4 MB，PDF 取前 60 页，文档最多取 6 万字。</small></p>
@@ -51,8 +61,18 @@ footer{position:sticky;bottom:8px;box-shadow:0 6px 25px #182d3a0c}
 {% if turns and turns[-1][1] in ('queued','running') %}
 <script>setTimeout(()=>location.reload(),2500)</script>
 {% else %}
-<footer><form method="post" action="{{ base }}send">{% if cid %}<input type="hidden" name="chat" value="{{ cid }}">{% endif %}
+<footer><form id="composer" method="post" action="{{ base }}send">{% if cid %}<input type="hidden" name="chat" value="{{ cid }}">{% else %}<input type="hidden" name="version">{% endif %}
 <textarea name="question" rows="3" maxlength="4000" required placeholder="输入问题…"></textarea>
-<div class="row"><select name="mode" aria-label="资料来源"><option value="chat">普通对话</option><option value="private">私人资料</option><option value="shared">共享知识库</option></select><button>发送</button></div>
+<div class="row"><select name="mode" aria-label="资料来源">{% for key,label in [('chat','普通对话'),('private','私人资料'),('shared','共享知识库')] %}<option value="{{ key }}" {% if selected and selected[4]==key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select><button>发送</button></div>
 <small>发送后，DeepSeek 将收到指令、问题、最近四轮对话和所选资料的相关片段。每个账号每天最多 100 次。</small></form></footer>
+{% if not cid %}<script>
+const picker = document.getElementById('agent');
+function selectAgent() {
+    const config = picker.selectedOptions[0].dataset;
+    document.querySelector('#composer [name=version]').value = config.version;
+    document.querySelector('#composer [name=mode]').value = config.mode;
+}
+picker.addEventListener('change', selectAgent);
+selectAgent();
+</script>{% endif %}
 {% endif %}{% endif %}</section></main>{% endif %}</html>

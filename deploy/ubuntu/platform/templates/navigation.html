@@ -1,0 +1,18 @@
+<style>
+.platform-nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#fff;border-bottom:1px solid #dbe4e7;padding:12px 4%;font:14px/1.5 system-ui;color:#203746}
+.platform-nav strong{margin-right:auto;font-size:17px}
+.platform-nav a,.platform-nav button{font:inherit;color:#38566b;background:transparent;border:0;text-decoration:none;padding:8px 12px;border-radius:9px;cursor:pointer}
+.platform-nav a:hover,.platform-nav button:hover,.platform-nav [aria-current=page]{color:#076853;background:#e1f3ed}
+.platform-nav form{margin:0}
+@media(max-width:680px){.platform-nav strong{width:100%}.platform-nav{gap:2px;padding:10px}.platform-nav a,.platform-nav button{padding:6px}}
+</style>
+<nav class="platform-nav" aria-label="平台导航">
+<strong>Personal Agent</strong>
+{% if g.member %}
+<a href="/account/spaces/" {% if request.endpoint=='spaces.home' %}aria-current="page"{% endif %}>私人工作台</a>
+{% if space %}<a href="/account/spaces/{{ space[0] }}/agents" {% if request.endpoint=='spaces.studio' %}aria-current="page"{% endif %}>智能体管理</a>{% endif %}
+{% endif %}
+<a href="/account/" {% if request.endpoint=='portal' %}aria-current="page"{% endif %}>账户与共享知识库</a>
+{% if g.admin %}<a href="/">管理工作台</a>{% endif %}
+<span>{{ g.user }}</span><form method="post" action="/account/logout"><button>退出登录</button></form>
+</nav>

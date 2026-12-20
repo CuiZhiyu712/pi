@@ -51,8 +51,10 @@ def process():
 
 def process_turn():
     with database() as cur:
-        cur.execute("""SELECT t.id,t.chat_id,t.mode,t.question,s.id,s.instruction,u.enabled,u.role
+        cur.execute("""SELECT t.id,t.chat_id,t.mode,t.question,s.id,COALESCE(v.instruction,s.instruction),u.enabled,u.role
                        FROM turns t JOIN conversations c ON c.id=t.chat_id
+                       LEFT JOIN private_agent_versions v ON (v.space_id,v.agent_id,v.version)=
+                           (c.space_id,c.agent_id,c.agent_version)
                        JOIN spaces s ON s.id=c.space_id JOIN portal_users u ON u.username=s.owner
                        WHERE t.status='queued' ORDER BY t.id LIMIT 1 FOR UPDATE OF t""")
         row = cur.fetchone()

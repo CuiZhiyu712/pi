@@ -7,7 +7,7 @@ command -v pdftotext
 python3 -c 'import defusedxml'
 sudo -u postgres psql -v ON_ERROR_STOP=1 personal_agent -c 'SET ROLE personal_agent' -f - < spaces.sql
 sudo install -m644 gateway.py worker.py archive.py spaces.py parser.py /opt/agent-portal/
-sudo install -m644 templates/portal.html templates/spaces.html /opt/agent-portal/templates/
+sudo install -m644 templates/*.html /opt/agent-portal/templates/
 sudo install -m644 agent-parser.socket agent-parser@.service /etc/systemd/system/
 sudo install -m644 agent-portal.service agent-knowledge.service /etc/systemd/system/
 sudo install -m700 backup.sh /usr/local/sbin/agent-backup

@@ -8,7 +8,9 @@ input,textarea,select{background:#f9fbfe;min-width:0;flex:1}textarea,.login inpu
 button,a{background:#1958bb;color:white;text-decoration:none;border:none;cursor:pointer}
 .row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}small{color:#526881}h1,h2{margin:0 0 12px}h2{font-size:20px}
 details{padding:12px 0;border-top:1px solid #e5eaf1}summary{cursor:pointer}article{white-space:pre-wrap;overflow-wrap:anywhere}
-</style><main>
+</style>
+{% if g.user %}{% include "navigation.html" %}{% endif %}
+<main>
 {% if not g.user %}
 <section class="login"><small>PERSONAL AGENT</small><h1>登录工作台</h1>
 <form method="post" action="/account/login">
@@ -16,10 +18,7 @@ details{padding:12px 0;border-top:1px solid #e5eaf1}summary{cursor:pointer}artic
 <label>密码<input type="password" name="password" autocomplete="current-password" required></label>
 {% if error %}<p role="alert">{{ error }}</p>{% endif %}<button>登录</button></form></section>
 {% else %}
-<div class="row"><strong>{{ g.user }} · {{ '管理员' if g.admin else '成员' if g.member else '只读用户' }}</strong>
-{% if g.member %}<a href="/account/spaces/">私人工作台</a>{% endif %}
-{% if g.admin %}<a href="/">管理工作台</a>{% endif %}
-<form method="post" action="/account/logout"><button>退出登录</button></form></div>
+<strong>{{ g.user }} · {{ '管理员' if g.admin else '成员' if g.member else '只读用户' }}</strong>
 <section><h2>共享知识库</h2>
 <form method="post" class="row"><input name="q" value="{{ query }}" placeholder="按字词相似度搜索" maxlength="250"><button>搜索</button></form>
 {% for id,title,body in docs %}<details><summary>{{ title }}</summary><article>{{ body }}</article>

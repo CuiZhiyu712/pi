@@ -40,17 +40,76 @@ def routes(database, cache, vector):
             space = owned(cur, sid)
             cur.execute("SELECT id,title FROM space_docs WHERE space_id=%s ORDER BY id DESC", (sid,))
             docs = cur.fetchall()
-            cur.execute("SELECT id,title FROM conversations WHERE space_id=%s ORDER BY id DESC", (sid,))
+            cur.execute("""SELECT c.id,c.title,v.name,v.version,v.mode FROM conversations c
+                           LEFT JOIN private_agent_versions v ON (v.space_id,v.agent_id,v.version)=
+                           (c.space_id,c.agent_id,c.agent_version) WHERE c.space_id=%s ORDER BY c.id DESC""", (sid,))
             chats = cur.fetchall()
+            agents = list_agents(cur, sid)
+            selected = None
             turns = []
             if cid is not None:
-                if not any(key == cid for key, _ in chats):
+                selected = next((chat for chat in chats if chat[0] == cid), None)
+                if not selected:
                     abort(404)
                 cur.execute("""SELECT question,status,answer,sources FROM turns
                                WHERE chat_id=%s ORDER BY id""", (cid,))
                 turns = cur.fetchall()
         return render_template("spaces.html", spaces=spaces, space=space, docs=docs,
-                               chats=chats, cid=cid, turns=turns)
+                               chats=chats, cid=cid, turns=turns, agents=agents, selected=selected,
+                               chosen=request.args.get("agent", type=int))
+
+    def list_agents(cur, sid):
+        cur.execute("""SELECT a.id,v.name,v.instruction,v.mode,v.version
+                       FROM private_agents a JOIN private_agent_versions v
+                       ON (a.space_id,a.id,a.version)=(v.space_id,v.agent_id,v.version)
+                       WHERE a.space_id=%s ORDER BY a.id DESC""", (sid,))
+        return cur.fetchall()
+
+    @bp.get("/<int:sid>/agents")
+    def studio(sid):
+        with database() as cur:
+            space = owned(cur, sid)
+            agents = list_agents(cur, sid)
+        return render_template("agents.html", space=space, agents=agents)
+
+    @bp.post("/<int:sid>/agents")
+    def save_agent(sid):
+        action = request.form["action"]
+        name = request.form["name"].strip()
+        if action not in ("create", "copy", "edit") or not 1 <= len(name) <= 48:
+            abort(400, "请填写 1 至 48 字的智能体名称。")
+        with database() as cur:
+            owned(cur, sid)
+            cur.execute("SELECT id FROM spaces WHERE id=%s FOR UPDATE", (sid,))
+            agents = list_agents(cur, sid)
+            if action != "create":
+                aid = request.form.get("agent", type=int)
+                current = next((a for a in agents if a[0] == aid), None)
+                if not current:
+                    abort(404)
+                if current[4] != request.form.get("version", type=int):
+                    abort(409, "智能体已更新，请刷新页面后重试。")
+            if action == "copy":
+                instruction, mode = current[2:4]
+            else:
+                instruction, mode = request.form["instruction"].strip(), request.form["mode"]
+            if not 1 <= len(instruction) <= 2000 or mode not in ("chat", "private", "shared"):
+                abort(400, "请检查智能体指令和默认资料来源。")
+            if any(a[1] == name and (action != "edit" or a[0] != aid) for a in agents):
+                abort(409, "该空间已有同名智能体。")
+            if action == "edit":
+                cur.execute("""UPDATE private_agents SET name=%s,version=version+1
+                               WHERE id=%s AND space_id=%s RETURNING version""", (name, aid, sid))
+                version = cur.fetchone()[0]
+            else:
+                if len(agents) >= 30:
+                    abort(409, "每个空间最多可创建 30 个智能体。")
+                cur.execute("INSERT INTO private_agents(space_id,name) VALUES (%s,%s) RETURNING id",
+                            (sid, name))
+                aid, version = cur.fetchone()[0], 1
+            cur.execute("""INSERT INTO private_agent_versions(space_id,agent_id,version,name,instruction,mode)
+                           VALUES (%s,%s,%s,%s,%s,%s)""", (sid, aid, version, name, instruction, mode))
+        return redirect(f"/account/spaces/{sid}/agents", 303)
 
     @bp.post("/create")
     def create():
@@ -132,8 +191,18 @@ def routes(database, cache, vector):
             if active or count >= 100:
                 abort(429, "每个账号同时处理一个问题，24 小时内最多 100 次。")
             if cid is None:
-                cur.execute("INSERT INTO conversations(space_id,title) VALUES (%s,%s) RETURNING id",
-                            (sid, question[:35]))
+                aid, version = None, None
+                if request.form.get("agent"):
+                    aid = request.form.get("agent", type=int)
+                    cur.execute("SELECT version FROM private_agents WHERE space_id=%s AND id=%s FOR SHARE", (sid, aid))
+                    row = cur.fetchone()
+                    if not row:
+                        abort(404)
+                    version = row[0]
+                    if request.form.get("version", type=int) != version:
+                        abort(409, "智能体已更新，请刷新页面后再提问。")
+                cur.execute("""INSERT INTO conversations(space_id,title,agent_id,agent_version)
+                               VALUES (%s,%s,%s,%s) RETURNING id""", (sid, question[:35], aid, version))
                 cid = cur.fetchone()[0]
             cur.execute("INSERT INTO turns(chat_id,question,mode) VALUES (%s,%s,%s) RETURNING id",
                         (cid, question, mode))

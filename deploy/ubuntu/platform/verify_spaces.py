@@ -65,8 +65,33 @@ def run(browser):
                       url+"settings") == 404
     assert "notes.docx" not in b.content()
     print("PDF, DOCX, member isolation and restricted access OK")
+    a.get_by_text("智能体管理",exact=True).click()
+    assert b.evaluate("async path=>(await fetch(path)).status", a.url) == 404
+    a.fill("main>details [name=name]", "资料助手")
+    a.fill("main>details [name=instruction]", "按问题要求简洁回答。")
+    a.select_option("main>details [name=mode]", "private")
+    a.get_by_text("创建智能体", exact=True).click()
+    a.get_by_text("复制", exact=True).click()
+    a.get_by_text("创建副本", exact=True).click()
+    assert a.locator("article").count() == 2
+    a.locator("article").last.get_by_text("发起对话").click()
+    assert a.input_value("[name=mode]") == "private"
+    aid = a.input_value("#agent")
+    assert b.evaluate("""async agent=>(await fetch('send',{method:'POST',body:new URLSearchParams({
+        agent,version:'1',question:'test',mode:'chat'})})).status""", aid) == 404
+    print("Create, copy, default source and agent isolation OK")
     if "--model" in sys.argv:
         for mode, question in [("private","流云任务编号是什么？只回答编号。"),("chat","请重复上一条答案，仅回答编号。")]:
+            if mode == "chat":
+                previous = a.url
+                a.get_by_text("智能体管理",exact=True).click()
+                card = a.locator("article").last
+                card.get_by_text("编辑", exact=True).click()
+                card.locator("[name=instruction]").fill("只回答 NEW_VERSION")
+                card.get_by_text("保存新版本").click()
+                assert "版本 2" in a.locator("article").last.inner_text()
+                a.goto(previous)
+                assert "资料助手 · v1" in a.locator("section .panel strong").inner_text()
             a.select_option("[name=mode]",mode)
             a.fill("[name=question]",question)
             a.get_by_text("发送",exact=True).click()

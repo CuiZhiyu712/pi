@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>智能体管理 · {{ space[1] }}</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:15px/1.6 system-ui;color:#1a3040;background:#f6f8fa}
+main{max-width:1060px;margin:28px auto;padding:0 18px}
+h1{font-size:26px;margin:8px 0}h2{font-size:18px;margin:0;overflow-wrap:anywhere}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:16px;align-items:start}
+article,main>details{background:white;border:1px solid #dce5e9;border-radius:16px;padding:20px}
+main>details{margin:22px 0}summary{cursor:pointer;font-weight:600;color:#076853}
+.row{display:flex;align-items:center;flex-wrap:wrap;gap:14px}
+label{display:block;margin:12px 0}input,textarea,select{display:block;width:100%;border:1px solid #c6d4dc;border-radius:9px;padding:10px;font:inherit}
+textarea{resize:vertical}small,p{color:#546d7c}article p{white-space:pre-wrap;overflow-wrap:anywhere;max-height:9em;overflow:auto}
+a{color:#076853}button,.launch{background:#076853;color:white;padding:8px 14px;border-radius:9px;font:inherit;border:0;cursor:pointer;text-decoration:none}
+article details{margin-top:14px;border-top:1px solid #e7ecee;padding-top:10px}
+</style>
+{% include "navigation.html" %}
+{% set base='/account/spaces/' ~ space[0] ~ '/' %}
+{% set modes={'chat':'普通对话','private':'私人资料','shared':'共享知识库'} %}
+{% macro fields(name, instruction, mode) %}
+<label>智能体名称<input required name="name" maxlength="48" value="{{ name }}" placeholder="例如 研究助手"></label>
+<label>指令<textarea name="instruction" required rows="5" maxlength="2000" placeholder="描述职责、回答方式和输出要求">{{ instruction }}</textarea></label>
+<label>默认资料来源<select name="mode">{% for key,label in modes.items() %}<option value="{{ key }}" {% if key==mode %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+{% endmacro %}
+<main>
+<a href="{{ base }}">返回 {{ space[1] }}</a>
+<h1>智能体管理</h1>
+<small>本空间已创建 {{ agents|length }} / 30 个智能体。保存修改将发布新版本，已有对话继续使用原版本。</small>
+<details {% if not agents %}open{% endif %}><summary>＋ 新建智能体</summary>
+<form method="post">{{ fields('','','chat') }}<button name="action" value="create">创建智能体</button></form></details>
+<div class="grid">
+{% for id,name,instruction,mode,version in agents %}
+<article><h2>{{ name }}</h2><small>版本 {{ version }}　·　{{ modes[mode] }}</small>
+<p>{{ instruction }}</p>
+<a class="launch" href="{{ base }}?agent={{ id }}">发起对话</a>
+<details><summary>编辑</summary><form method="post">
+<input type="hidden" name="agent" value="{{ id }}"><input type="hidden" name="version" value="{{ version }}">
+{{ fields(name,instruction,mode) }}<button name="action" value="edit">保存新版本</button></form></details>
+<details><summary>复制</summary><form method="post">
+<input type="hidden" name="agent" value="{{ id }}"><input type="hidden" name="version" value="{{ version }}">
+<label>副本名称<input name="name" maxlength="48" value="{{ name[:43] }} 副本" required></label>
+<button name="action" value="copy">创建副本</button></form></details>
+</article>
+{% else %}<p>创建第一个智能体后，就可以在新对话中选择它。</p>{% endfor %}
+</div></main></html>
