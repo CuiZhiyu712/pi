@@ -1,0 +1,1 @@
+{% for key,label in [('input','输入列'),('answer','答案列')] %}<label>{{label}}<select name="{{key}}">{% for f in fields %}<option value="{{loop.index0}}" {% if key=='answer' and loop.index==2 %}selected{% endif %}>{{f}}</option>{% endfor %}</select></label>{% endfor %}

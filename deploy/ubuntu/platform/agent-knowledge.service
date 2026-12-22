@@ -3,6 +3,7 @@ Description=Personal Agent knowledge queue
 After=postgresql.service redis-server.service
 [Service]
 DynamicUser=yes
+SupplementaryGroups=agent-search
 WorkingDirectory=/opt/agent-portal
 LoadCredential=postgres:/etc/personal-agent/postgres.password
 LoadCredential=redis:/etc/personal-agent/redis.password

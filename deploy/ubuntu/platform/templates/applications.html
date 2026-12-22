@@ -1,0 +1,20 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>应用发布</title>
+{% include 'navigation.html' %}
+<main><header>应用发布 / {{space[1]}}<a href="{{base}}runs">运行记录</a></header>
+<section class="contentpage hub"><div><h1>应用发布</h1><p>网页仅空间本人可见。API 令牌持有者可消耗你的配额，无法访问知识库、工程工具或其他令牌的历史任务。</p></div>
+{% if token %}<section class="panel"><h2>应用 #{{issued}} · 令牌只显示一次</h2><code id="issued">{{token}}</code><p>请安全保存，勿发送到聊天或放入网址。</p><a href="{{base}}applications">已保存，返回</a></section>{% endif %}
+<section class="panel"><h2>固定智能体版本</h2>
+{% if versions %}<form class="row route-form" method="post"><label>纯对话智能体<select name="target">{% for aid,v,name in versions %}<option value="{{aid}}/{{v}}">{{name}} · v{{v}}</option>{% endfor %}</select></label>
+<label><input type="checkbox" required name="reviewed" value="yes">已复核指令，无敏感内容</label><button name="action" value="publish">发布到本空间</button></form>
+{% else %}<a href="{{base}}agents">创建纯对话智能体</a>{% endif %}</section>
+{% for id,name,v,key,hours,prompt,due in apps %}<section class="panel">
+<h2>#{{id}} · {{name}} · v{{v}}</h2>
+<form class="row route-form" method="post"><input type="hidden" name="app" value="{{id}}"><input type="hidden" name="nonce" value="{{nonce}}"><label>网页调用<input name="question" required maxlength="4000" placeholder="输入问题，每次开启新会话"></label><button name="action" value="run">运行</button></form>
+<details><summary>API · {{'已启用' if key else '未启用'}}</summary><code>POST /account/api/apps/{{id}}</code>
+<p>用 Authorization: Bearer 令牌 和 Idempotency-Key: 唯一请求编号，提交 JSON {"question":"你好"}。用相同令牌 GET /account/api/apps/{{id}}/任务编号 获取结果。</p>
+<form class="row route-form" method="post"><input type="hidden" name="app" value="{{id}}">{% if key %}<button name="action" value="revoke">撤销令牌</button>{% else %}<button name="action" value="token">签发令牌</button>{% endif %}</form></details>
+<details><summary>定时任务 · {{due.strftime('%Y-%m-%d %H:%M') ~ ' 北京时间' if due else '已关闭'}}</summary>
+<form class="row route-form" method="post"><input type="hidden" name="app" value="{{id}}"><label>执行周期<select name="hours">{% for n,label in [(0,'关闭'),(1,'每小时'),(24,'每天'),(168,'每周')] %}<option value="{{n}}" {{'selected' if n==hours}}>{{label}}</option>{% endfor %}</select></label>
+<label>定时提问<input maxlength="1000" name="prompt" value="{{prompt or ''}}"></label><button name="action" value="schedule">保存周期</button></form></details>
+<form method="post"><input type="hidden" name="app" value="{{id}}"><button class="ghost" name="action" value="disable">下线应用并撤销令牌与计划</button></form></section>{% endfor %}
+</section></main></html>

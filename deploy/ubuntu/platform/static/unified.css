@@ -1,0 +1,29 @@
+.hub{--gap:18px}
+.hub>.panel,.hub>.columns,.hub>.inventory{margin-bottom:var(--gap)}
+.hub .columns,.hub .inventory{display:grid;gap:var(--gap);grid-template-columns:repeat(2,minmax(0,1fr))}
+.hub .inventory{grid-template-columns:repeat(4,minmax(0,1fr));margin-block:18px}
+.hub .inventory strong{display:block;font-size:26px;line-height:1.3;color:var(--ink);font-variant-numeric:tabular-nums}
+.hub .inventory a:hover{border-color:#a398fa}
+.hub .panel h2{font-size:17px;margin:0}
+.hub .panel>.row{margin:10px 0;justify-content:space-between}
+.hub .panel p,.hub .panel>small{margin:9px 0 16px}
+.hub .entry{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 0;border-top:1px solid var(--line);color:var(--ink)}
+.hub .entry>*{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.hub .entry>:last-child{margin-left:auto}
+.hub a.entry:hover{color:var(--brand);background:#fafaff}
+.hub .meter{flex:1;min-width:105px}
+.hub progress{accent-color:var(--brand);height:9px;width:100%}
+.hub details{border-top:1px solid var(--line);padding:13px 0}
+.hub details[open] summary{margin-bottom:12px;color:var(--brand)}
+.hub label,.hub select{min-width:0;max-width:100%}
+.hub label select{display:block;width:100%}
+.hub .matrix{overflow:auto}
+.hub .matrix table{display:table}.hub .matrix thead{display:table-header-group}.hub .matrix tbody{display:table-row-group}
+.hub .matrix tr{display:table-row}.hub .matrix td,.hub .matrix th{display:table-cell;padding:10px;text-align:center}
+.matrix .match{background:#d8f7ed;color:#04704b}.matrix .mismatch{background:#ffe5de;color:#a33120}
+.engineering{height:100dvh;display:flex;flex-direction:column}
+.engineering iframe{display:block;flex:1;border:0;width:100%;min-height:0}
+.engineering select{max-width:100%}
+.hub .title{flex-wrap:wrap}
+@media(max-width:1050px){.hub .inventory{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){.hub{--gap:12px}.hub .columns{grid-template-columns:minmax(0,1fr)}.hub .panel{padding:16px}.hub .inventory .tile{display:none}.hub .inventory strong{font-size:21px}.hub .entry{gap:8px}.hub .entry small{font-size:11px}.hub .entry button{padding:5px}.hub .row label{flex:1 1 125px}.engineering header small{display:none}}

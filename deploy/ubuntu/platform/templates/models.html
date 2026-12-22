@@ -1,0 +1,13 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>模型与工具</title>
+{% include 'navigation.html' %}
+<main><header>模型与工具 / {{space[1]}}<a href="{{base}}runs">调用记录</a></header>
+<section class="contentpage hub"><div><h1>模型与工具</h1><p>DeepSeek API · 每个账号每天滚动限额 100 个任务单位。设置仅影响新提交的任务。仅在主模型返回 429 时切换一次。</p></div>
+{% for key,title in scenes.items() %}{% set model,fallback,limit=routes.get(key,('deepseek-flash',none,1400)) %}
+<section class="panel"><h2>{{title}}</h2><form method="post" class="row route-form">
+<input type="hidden" name="scene" value="{{key}}"><label>主模型<select name="model" required>{% if model not in catalog %}<option value="">已停用，请重新选择</option>{% endif %}{% for name in catalog %}<option {{'selected' if name==model}}>{{name}}</option>{% endfor %}</select></label>
+<label>备用模型<select name="fallback"><option value="">关闭</option>{% for name in catalog %}<option {{'selected' if name==fallback}}>{{name}}</option>{% endfor %}</select></label>
+<label>输出上限（Token）<input type="number" min="128" max="4096" required name="limit" value="{{limit}}"></label><button>保存</button></form></section>{% endfor %}
+<section class="panel"><h2>已接入工具</h2><p>私人空间可使用本地知识检索、授权数据和工作流审批。模型配置不授予工程访问权。</p>
+<div class="row route-form"><a href="{{base}}data">知识检索</a><a href="{{base}}datasets">数据源</a><a href="{{base}}runs?status=waiting">待审批</a>
+{% if g.admin %}<a href="{{base}}plugins">工具注册与审批</a><a href="{{base}}tools/settings">工程 MCP 设置</a><a href="{{base}}console">外部平台状态</a>{% endif %}</div></section>
+</section></main></html>

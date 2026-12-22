@@ -1,0 +1,17 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>数据中心 · {{space[1]}}</title>{% from 'ui.html' import icon %}{% include 'navigation.html' %}
+<main><header><div class="row">{{icon('data')}}数据中心 <i>/</i> <b>{{space[1]}}</b></div><a class="soft" href="{{base}}data">{{icon('book')}}私人资料库 · {{docs}}</a></header>
+<section class="contentpage hub"><div class="title"><div><h1>数据中心</h1><p>共 {{versions|length}} 个数据版本 · 供智能体、工作流和 ML 实验使用</p></div>
+<div class="row"><form method="post" action="{{base}}datasets/standard"><button class="soft">添加售后基准集 · 6 条合成样本</button></form>
+<a class="primary" href="{{base}}datasets#importer">{{icon('upload')}}导入数据</a></div></div>
+<div class="columns">{% for id,name,v,n,fields,grants,links,runs in versions %}
+<section class="panel"><div class="row"><span class="tile data">{{icon('data')}}</span><h2><a class="catalog-link" href="{{base}}datasets/{{id}}">{{name}}</a></h2><span class="badge done">v{{v}}</span></div>
+<p>D{{id}}　{{n}} 行 · {{fields|length}} 列　{{grants}} 个智能体版本获授权</p>
+<a href="{{base}}datasets/{{id}}#quality">质量、血缘与清洗 {{icon('arrow')}}</a>
+<div class="row">{% for key in fields[:5] %}<span class="soft">{{key}}</span>{% endfor %}{% if fields|length>5 %}<small>另 {{fields|length-5}} 列</small>{% endif %}</div>
+{% if links and g.admin %}<p>已关联　{% for k in links %}{{{'studio':'Studio','ml':'ML 数据','annotation':'人工标注','task':'Opik 任务集'}[k]}}　{% endfor %}</p>{% endif %}
+<div class="entry"><a href="{{base}}datasets/{{id}}#access">预览与授权</a><a href="{{base}}evaluations?dataset={{id}}#setup">Agent 评测</a><a href="{{base}}classification?dataset={{id}}">ML 评测</a>
+{% if g.admin %}<a href="{{base}}exchange?dataset={{id}}">关联工程</a>{% endif %}</div>
+{% if runs %}<details><summary>{{runs|length}} 份关联报告</summary><div class="row">{% for eid in runs %}<a href="{{base}}evaluations/{{eid}}">报告 #{{eid}}</a>{% endfor %}</div></details>{% endif %}</section>
+{% else %}<section class="panel"><h2>创建第一个数据版本</h2><p>导入表格或预设数据库视图。选择输入和答案列，即可在同一版本上比较不同的回答与分类预测。</p><a href="{{base}}datasets#importer">导入 CSV、JSON 或 Excel {{icon('arrow')}}</a></section>{% endfor %}</div>
+</section></main></html>

@@ -48,7 +48,7 @@ export const roadmap: RoadmapStage[] = [
 		id: "M3",
 		title: "工具执行与审批",
 		status: "complete",
-		description: "默认只读，按轮开启申请。写入和本机命令需逐项批准，拒绝、过期或取消后不能复用审批。",
+		description: "每轮默认为只读。选择逐项审批后每次操作需单独批准，完全访问仅在本轮免审批。",
 		acceptance: ["workspace 路径与链接边界", "写入和命令审批", "超时、中断和错误验证"],
 	},
 	{
@@ -75,7 +75,7 @@ export const roadmap: RoadmapStage[] = [
 		title: "技能与 MCP 接入",
 		status: "complete",
 		description:
-			"在设置中逐项启用本机 Markdown 技能、CommonJS 工具扩展与 stdio MCP 服务。外部工具逐次审批，重启后停用。",
+			"在设置中逐项启用本机 Markdown 技能、CommonJS 工具扩展与 stdio MCP 服务。外部工具遵循本轮权限，重启后停用。",
 		acceptance: ["资源来源和信任提示", "权限一致覆盖", "生命周期清理"],
 	},
 	{

@@ -1,78 +1,53 @@
-<!doctype html>
-<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>私人工作台 · Personal Agent</title>
-<style>
-*{box-sizing:border-box}body{margin:0;font:15px/1.65 system-ui;color:#1a3040;background:#f6f8fa}
-a{color:#215b7b;text-decoration:none}a:hover{text-decoration:underline}
-header,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{padding:15px 4%;border-bottom:1px solid #dae3e9;background:white}
-header strong{margin-right:auto}main{display:grid;grid-template-columns:255px minmax(0,1fr);gap:24px;max-width:1240px;margin:26px auto;padding:0 20px}
-section,aside{min-width:0}article,details,.panel,footer{background:white;border:1px solid #dce5e9;border-radius:14px;padding:18px;margin-bottom:14px}
-aside a{display:block;padding:8px 10px;border-radius:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.active{background:#dcefe9;color:#0d5e4e;font-weight:650}
-button,input,textarea,select{font:inherit;border-radius:8px;padding:8px 11px;max-width:100%;border:1px solid #c6d4dc}
-input,textarea{display:block;width:100%;margin:8px 0 12px}textarea{resize:vertical}
-button{background:#076853;color:white;border:0;cursor:pointer}button:hover{background:#085546}summary{cursor:pointer;font-weight:600}
-small,h3{font-size:13px;color:#566d7d}h2,h3{margin:0 0 10px}
-p,article,summary,.row{overflow-wrap:anywhere}article{white-space:pre-wrap}article.user{background:#e5f2ef;margin-left:12%}
-footer{position:sticky;bottom:8px;box-shadow:0 6px 25px #182d3a0c}
-@media(max-width:740px){main{display:block;margin:12px auto;padding:0 10px}aside .panel{max-height:190px;overflow:auto}footer{position:static}}
-</style>
+{% from "ui.html" import icon,logo %}
 {% include "navigation.html" %}
-{% if error %}<main><section class="panel">{{ error }}<p><a href="/account/spaces/">返回工作台</a></p></section></main>
+{% set base='/account/spaces/' ~ space[0] ~ '/' if space else '/account/spaces/' %}
+<main class="chatpage">
+{% if error %}<section class="panel onboarding"><h2>{{error}}</h2><a href="/account/spaces/">返回工作台</a></section>
+{% elif not space %}<section class="panel onboarding">{{logo()}}<h1>创建你的第一个空间</h1><p>每个空间有独立的智能体、工作流和私人资料。</p>
+<form method="post" action="/account/spaces/create"><label>空间名称<input name="name" maxlength="48" placeholder="例如 产品研究" required></label>
+<label>默认助手指令<textarea name="instruction" rows="4" maxlength="2000" required>你是我的个人助理，请用中文回答，注明不确定的信息。</textarea></label>
+<button>创建空间 {{icon('arrow')}}</button></form></section>
 {% else %}
-<main><aside>
-<details {% if not space %}open{% endif %}><summary>＋ 新建空间</summary>
-<form method="post" action="/account/spaces/create">
-<label>名称<input name="name" maxlength="48" required placeholder="例如 论文阅读"></label>
-<label>智能体指令<textarea rows="4" name="instruction" maxlength="2000" required>你是我的个人助理，请用中文回答，注明不确定的信息。</textarea></label>
-<button>创建空间</button></form></details>
-{% if space %}{% set sid = space[0] %}{% set base = '/account/spaces/' ~ sid ~ '/' %}
-<nav class="panel"><h3>我的空间</h3>
-{% for id,name in spaces %}<a href="/account/spaces/{{ id }}/" class="{{ 'active' if sid==id }}">{{ name }}</a>{% endfor %}</nav>
-<div class="panel"><h3>历史对话</h3><a href="{{ base }}">＋ 新对话</a>
-{% for id,title,agent,version,mode in chats %}<a href="{{ base }}{{ id }}/#latest" class="{{ 'active' if cid==id }}">{{ title }}{% if agent %}<br><small>{{ agent }} · v{{ version }}</small>{% endif %}</a>{% endfor %}</div>
-{% endif %}</aside>
-<section>
-{% if not space %}<div class="panel"><h2>创建你的第一个私人空间</h2><p>给智能体设定职责，然后上传资料或开始对话。不同空间的资料和聊天记录独立保存。</p></div>
-{% else %}
-<h2>{{ space[1] }}</h2>
-<div class="panel row">
-{% if selected %}
-<strong>{{ selected[2] or '默认助手' }}{% if selected[3] %} · v{{ selected[3] }}{% endif %}</strong>
-<a href="{{ base }}">切换智能体并新建对话</a>
-{% else %}
-<select name="agent" form="composer" id="agent" aria-label="选择智能体">
-<option value="" data-mode="chat" data-version="">默认助手</option>
-{% for id,name,instruction,mode,version in agents %}<option value="{{ id }}" data-mode="{{ mode }}" data-version="{{ version }}" {% if chosen==id %}selected{% endif %}>{{ name }} · v{{ version }}</option>{% endfor %}
-</select>
-{% endif %}
-<a href="{{ base }}agents">创建或编辑智能体</a></div>
-<details><summary>默认助手设置</summary><form method="post" action="{{ base }}settings">
-<textarea name="instruction" rows="4" maxlength="2000" required>{{ space[2] }}</textarea><button>保存指令</button></form></details>
-<details><summary>私人资料 · {{ docs|length }} 份</summary>
-<p><small>仅保存提取的文本。支持 TXT、Markdown、DOCX 与文字版 PDF，单个文件 4 MB，PDF 取前 60 页，文档最多取 6 万字。</small></p>
-<form method="post" action="{{ base }}docs" enctype="multipart/form-data"><input type="file" name="file" accept=".pdf,.docx,.md,.txt" required><button>上传并建立索引</button></form>
-{% for id,title in docs %}<form method="post" action="{{ base }}docs/{{ id }}/delete"><p>{{ title }}　<button>删除</button></p></form>{% endfor %}</details>
+<header><div class="row">{{icon('chat')}}私人工作台 <i>/</i> <b>{{space[1]}}</b></div>
+<div class="row"><button class="ghost" data-open="settings">{{icon('pen')}}默认助手设置</button><a class="soft" href="{{base}}catalog">{{icon('data')}}数据中心</a></div></header>
+<section class="chatwrap {{'empty' if not turns}}">
+{% if not turns %}
+<div class="welcome">{{logo()}}<h1>今天想完成什么？</h1><p>选择智能体，结合你的资料开始工作。</p></div>
+{% else %}<div class="messages"><div class="panel row"><strong>{{selected[2] or '默认助手'}}{% if selected[3] %} · v{{selected[3]}}{% endif %}</strong><a href="{{base}}">切换智能体</a></div>
 {% for question,status,answer,sources in turns %}
-<article class="user">{{ question }}</article>
-<article>{{ answer or '正在准备回答…' }}{% if sources %}<br><small>参考资料　{{ sources|join(' · ') }}</small>{% endif %}</article>
-{% else %}<p>直接提问，或选择下方资料来源后再提问。</p>{% endfor %}
-<div id="latest"></div>
+<article class="bubble">{{question}}</article>
+<article class="answer">{{answer or '正在准备回答…'}}{% if sources %}<small>参考资料　{{sources|join(' · ')}}</small>{% endif %}</article>
+{% endfor %}<div id="latest"></div></div>{% endif %}
 {% if turns and turns[-1][1] in ('queued','running') %}
 <script>setTimeout(()=>location.reload(),2500)</script>
 {% else %}
-<footer><form id="composer" method="post" action="{{ base }}send">{% if cid %}<input type="hidden" name="chat" value="{{ cid }}">{% else %}<input type="hidden" name="version">{% endif %}
-<textarea name="question" rows="3" maxlength="4000" required placeholder="输入问题…"></textarea>
-<div class="row"><select name="mode" aria-label="资料来源">{% for key,label in [('chat','普通对话'),('private','私人资料'),('shared','共享知识库')] %}<option value="{{ key }}" {% if selected and selected[4]==key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select><button>发送</button></div>
-<small>发送后，DeepSeek 将收到指令、问题、最近四轮对话和所选资料的相关片段。每个账号每天最多 100 次。</small></form></footer>
-{% if not cid %}<script>
-const picker = document.getElementById('agent');
-function selectAgent() {
-    const config = picker.selectedOptions[0].dataset;
-    document.querySelector('#composer [name=version]').value = config.version;
-    document.querySelector('#composer [name=mode]').value = config.mode;
-}
-picker.addEventListener('change', selectAgent);
-selectAgent();
-</script>{% endif %}
-{% endif %}{% endif %}</section></main>{% endif %}</html>
+{% set agent = agents|selectattr(0,'equalto',chosen)|first %}
+{% set initial = selected[4] if selected else agent[3] if agent else 'chat' %}
+<footer><form id="composer" method="post" action="{{base}}send">
+{% if cid %}<input type="hidden" name="chat" value="{{cid}}">{% else %}<input type="hidden" name="version" value="{{agent[4] if agent else ''}}">{% endif %}
+<textarea name="question" rows="3" maxlength="4000" required placeholder="描述你的任务，或输入想了解的问题…"></textarea>
+<div class="row">
+{% if not cid %}<label class="chip">{{icon('bot')}}<select name="agent" id="agent" aria-label="选择智能体"><option value="" data-mode="chat" data-version="">默认助手</option>
+{% for id,name,instruction,mode,version in agents %}<option value="{{id}}" data-mode="{{mode}}" data-version="{{version}}" {% if chosen==id %}selected{% endif %}>{{name}} · v{{version}}</option>{% endfor %}</select></label>{% endif %}
+<label class="chip">{{icon('book')}}<select name="mode" aria-label="资料来源">{% for key,label in [('chat','普通对话'),('private','私人资料'),('shared','共享知识库')] %}<option value="{{key}}" {% if initial==key %}selected{% endif %}>{{label}}</option>{% endfor %}</select></label>
+<button class="send" aria-label="发送" title="发送">{{icon('send')}}<span class="sr">发送</span></button></div></form>
+<small class="privacy">DeepSeek 将收到本次指令、问题、最近四轮对话和所选资料片段</small></footer>
+{% endif %}
+{% if not turns %}<div class="shortcuts">
+{% for key,title,sub,path in [('bot','创建智能体','定制专属助手','agents'),('flow','编排工作流','串联多个智能体','flows'),('data','管理资料','上传和检索文件','data')] %}
+<a href="{{base}}{{path}}"><span class="tile {{key}}">{{icon(key)}}</span><div><b>{{title}}</b><small>{{sub}}</small></div>{{icon('arrow')}}</a>{% endfor %}
+</div>{% endif %}
+<div class="quick"><details {% if query %}open{% endif %}><summary>私人资料 · {{ docs|length }} 份</summary>
+<form class="row" method="post" action="{{ base }}"><input name="search" value="{{ query }}" maxlength="250" placeholder="搜索私人资料，无需调用 DeepSeek" required><button>检索片段</button></form>
+{% if query %}{% for hit in matches %}<article><strong>{{ hit.title }}</strong><br><small>{{ '语义与关键词' if hit.semantic else '关键词' }} · 第 {{ hit.part + 1 }} 字起</small><br>{{ hit.body }}</article>{% else %}<p>未找到相关片段。</p>{% endfor %}{% endif %}
+<p><small>仅保存提取的文本。支持 TXT、Markdown、DOCX 与文字版 PDF，单个文件 4 MB，PDF 取前 60 页，文档最多取 6 万字。</small></p>
+<form method="post" action="{{ base }}docs" enctype="multipart/form-data"><input type="file" name="file" accept=".pdf,.docx,.md,.txt" required><button>上传并建立索引</button></form>
+{% for id,title,ready,total in docs %}<form method="post" action="{{ base }}docs/{{ id }}/delete"><p>{{ title }}　<small>语义索引 {{ ready }}/{{ total }}</small>　<button>删除</button></p></form>{% endfor %}</details>
+</div>
+</section>
+<dialog id="settings"><form action="{{base}}settings" method="post"><h2>默认助手设置</h2>
+<textarea name="instruction" rows="6" maxlength="2000" required>{{space[2]}}</textarea>
+<div class="row"><button type="button" class="ghost" data-close>取消</button><button>保存指令</button></div></form></dialog>
+{% endif %}</main></html>

@@ -28,6 +28,10 @@ const evaluationTaskSetJsonBodyLimit = { bytes: 8 * 1024 * 1024, description: "8
 
 export interface ServerOptions {
 	service: WorkbenchHttpPort;
+	workspaces?: {
+		paths: () => string[];
+		open: (path: string) => Promise<string>;
+	};
 	port?: number;
 	publicDir?: string;
 	platform?: OpikIntegration;
@@ -127,6 +131,31 @@ export async function startServer(options: ServerOptions): Promise<{ url: string
 		if (path.includes("\\") || path.includes("\0") || path.split("/").includes(".."))
 			throw new ServiceError(403, "Invalid path");
 		assertNotClosing();
+		if (path === "/api/workspaces") {
+			if (request.headers["sec-fetch-site"] !== "same-origin") throw new ServiceError(403, "请从当前工作台操作。");
+			if (!options.workspaces) throw new ServiceError(503, "当前服务未启用工程切换。");
+			if (request.method === "GET") return json(response, 200, { paths: options.workspaces.paths() });
+			if (request.method !== "POST") throw new ServiceError(405, "Method not allowed");
+			if (request.headers.origin !== `http://${host}`) throw new ServiceError(403, "请从当前工作台操作。");
+			if (!/^application\/json(?:\s*;|$)/i.test(request.headers["content-type"] ?? ""))
+				throw new ServiceError(415, "Content-Type must be application/json");
+			const body = await readBody(request);
+			assertNotClosing();
+			if (Object.keys(body).length !== 1) throw new ServiceError(400, "请只填写工程路径。");
+			const state = service.snapshot();
+			if (
+				state.isStreaming ||
+				state.isMutating ||
+				state.run.kind === "running" ||
+				state.run.kind === "preparing" ||
+				state.run.kind === "cancelling"
+			)
+				throw new ServiceError(409, "请先结束当前对话任务。");
+			const url = await options.workspaces.open(stringField(body, "path", 4096));
+			assertNotClosing();
+			json(response, 200, { url });
+			return;
+		}
 		if (path === "/api/studio/deerflow") {
 			if (!service.studio) throw new ServiceError(503, "未启用智能体工作区。");
 			if (request.method !== "GET") throw new ServiceError(405, "Method not allowed");
@@ -472,6 +501,22 @@ export async function startServer(options: ServerOptions): Promise<{ url: string
 					await service.selectSession(stringField(body, "id", 200));
 					break;
 				case "/api/prompt":
+					if (body.access === "full") {
+						if (
+							request.headers.origin !== `http://${host}` ||
+							request.headers["sec-fetch-site"] !== "same-origin"
+						)
+							throw new ServiceError(403, "请从当前工作台授权完全访问。");
+						const current = service.snapshot();
+						if (
+							body.epoch !== current.epoch ||
+							body.sessionId !== current.activeSessionId ||
+							body.leafId !== current.branch.leafId
+						)
+							throw new ServiceError(409, "工作区或会话已变化，请重新选择权限。");
+						service.prompt(stringField(body, "message", 60000), "full");
+						break;
+					}
 					service.prompt(
 						stringField(body, "message", 60000),
 						body.allowRequests === true ? "controlled" : "prompt",
@@ -570,14 +615,16 @@ export async function startServer(options: ServerOptions): Promise<{ url: string
 					server.close((error) => (error ? reject(error) : done())),
 				);
 				server.closeAllConnections();
-				const mlEvaluationSettled = invokeCleanup(() => options.mlEvaluation?.settle());
-				const mlflowSettled = invokeCleanup(() => options.mlflow?.settle());
+				// The workspace group drains shared platform integrations after closing all project hosts.
+				const shared = options.workspaces ? undefined : options;
+				const mlEvaluationSettled = invokeCleanup(() => shared?.mlEvaluation?.settle());
+				const mlflowSettled = invokeCleanup(() => shared?.mlflow?.settle());
 				const platformSettled = invokeCleanup(() => options.platform?.settle());
-				const evaluationSettled = invokeCleanup(() => options.evaluation?.settle());
+				const evaluationSettled = invokeCleanup(() => shared?.evaluation?.settle());
 				const serviceDisposed = invokeCleanup(() => service.dispose());
 				const mlEvaluationResult = Promise.allSettled([mlEvaluationSettled]);
 				// Keep ML open through accepted evaluations, then close it even if draining failed.
-				const settleMl = () => invokeCleanup(() => options.ml?.settle());
+				const settleMl = () => invokeCleanup(() => shared?.ml?.settle());
 				const mlSettled = mlEvaluationSettled.then(settleMl, settleMl);
 				const cleanupResults = Promise.allSettled([
 					stopped,
@@ -675,6 +722,74 @@ function invokeCleanup(operation: () => Promise<void> | undefined): Promise<void
 	}
 }
 
+/** Each project owns a loopback origin so another tab cannot write through a stale project selection. */
+export async function startWorkspaceServer(options: ServerOptions & { agentDir: string }) {
+	type Host = Awaited<ReturnType<typeof startServer>>;
+	const hosts = new Map<string, Promise<Host>>();
+	let closing = false;
+	const root = await realpath(options.service.snapshot().workspace.path);
+	async function launch(cwd: string) {
+		const service = await WorkbenchService.create({ cwd, agentDir: options.agentDir });
+		try {
+			const platform = await OpikIntegration.create(options.agentDir, () => service.captureExportSource());
+			return await startServer({ ...options, service, platform, workspaces, port: 0 });
+		} catch (error) {
+			await service.dispose();
+			throw error;
+		}
+	}
+	const workspaces = {
+		paths: () => [...hosts.keys()],
+		async open(input: string): Promise<string> {
+			if (
+				!isAbsolute(input) ||
+				input.includes("\0") ||
+				(process.platform === "win32" && !/^[a-z]:[\\/]/i.test(input))
+			)
+				throw new ServiceError(400, "请输入本机工程目录的绝对路径。");
+			let path: string;
+			try {
+				path = await realpath(input);
+				if (!(await stat(path)).isDirectory()) throw new Error();
+			} catch {
+				throw new ServiceError(400, "找不到工程目录，请检查路径和访问权限。");
+			}
+			if (closing) throw new ServiceError(503, "工作台正在关闭。");
+			let host = hosts.get(path);
+			if (!host) {
+				host = launch(path).catch(() => {
+					hosts.delete(path);
+					throw new ServiceError(500, "无法打开工程，请检查项目配置和访问权限。");
+				});
+				hosts.set(path, host);
+			}
+			return (await host).url;
+		},
+	};
+	const first = startServer({ ...options, workspaces });
+	hosts.set(root, first);
+	const { url } = await first;
+	let shutdown: Promise<void> | undefined;
+	async function closeAll() {
+		closing = true;
+		const stopped = await Promise.allSettled([...hosts.values()].map(async (host) => (await host).close()));
+		const shared = await Promise.allSettled([
+			invokeCleanup(() => options.mlEvaluation?.settle()).finally(() => options.ml?.settle()),
+			invokeCleanup(() => options.mlflow?.settle()),
+			invokeCleanup(() => options.evaluation?.settle()),
+		]);
+		const failure = [...stopped, ...shared].find((result) => result.status === "rejected");
+		if (failure) throw failure.reason;
+	}
+	return {
+		url,
+		close() {
+			shutdown ??= closeAll();
+			return shutdown;
+		},
+	};
+}
+
 async function main(): Promise<void> {
 	const args = process.argv.slice(2);
 	let port = 4317;
@@ -727,7 +842,7 @@ async function main(): Promise<void> {
 		mlEvaluation = new MlEvaluationService(agentDir, ml);
 		mlflow = await MlflowIntegration.create(agentDir);
 		evaluation = await EvaluationIntegration.create(agentDir, createPiSdkEvaluationRunner());
-		host = await startServer({ service, platform, ml, mlEvaluation, mlflow, evaluation, port });
+		host = await startWorkspaceServer({ agentDir, service, platform, ml, mlEvaluation, mlflow, evaluation, port });
 	} catch (error) {
 		await Promise.allSettled([invokeCleanup(() => mlEvaluation?.settle()), invokeCleanup(() => mlflow?.settle())]);
 		await Promise.allSettled([

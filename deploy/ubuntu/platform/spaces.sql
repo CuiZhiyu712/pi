@@ -68,4 +68,15 @@ BEGIN
             CHECK ((agent_id IS NULL) = (agent_version IS NULL));
     END IF;
 END $$;
+CREATE TABLE IF NOT EXISTS portal_chunks (
+    doc_id bigint NOT NULL REFERENCES portal_docs ON DELETE CASCADE,
+    part integer NOT NULL,
+    body text NOT NULL,
+    embedding vector(2048) NOT NULL,
+    semantic vector(512),
+    PRIMARY KEY(doc_id,part)
+);
+ALTER TABLE space_chunks ADD COLUMN IF NOT EXISTS semantic vector(512);
+CREATE INDEX IF NOT EXISTS pending_private ON space_chunks(doc_id,part) WHERE semantic IS NULL;
+CREATE INDEX IF NOT EXISTS pending_shared ON portal_chunks(doc_id,part) WHERE semantic IS NULL;
 COMMIT;

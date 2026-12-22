@@ -46,7 +46,7 @@ export interface WorkbenchSnapshot {
 	previousDelivery?: DeliveryReport;
 	epoch: string;
 	revision: number;
-	workspace: { path: string; name: string; readOnly: boolean };
+	workspace: { path: string; name: string; readOnly: boolean; activeAccess?: "ask" | "full" };
 	activeSessionId: string;
 	sessions: SessionSummary[];
 	models: ModelOption[];

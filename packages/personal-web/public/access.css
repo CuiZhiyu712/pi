@@ -1,0 +1,45 @@
+/* Per-turn tool access and one-operation approval. */
+#allow-tool-requests {
+  display: inline-flex;
+  align-items: center;
+  min-height: 30px;
+  padding: 4px 10px;
+  border-radius: 9px;
+  background: var(--surface-subtle);
+  color: var(--muted);
+  font-size: 13px;
+}
+#allow-tool-requests:hover, #allow-tool-requests[data-mode="ask"] {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+#allow-tool-requests[data-mode="full"] {
+  color: var(--danger);
+  background: var(--danger-soft);
+  font-weight: 600;
+}
+#access-dialog { width: min(480px, calc(100vw - 24px)); }
+#access-path { margin: 0 0 12px; overflow-wrap: anywhere; }
+#access-dialog .settings-body button {
+  display: grid;
+  gap: 5px;
+  width: 100%;
+  text-align: left;
+  padding: 14px;
+  margin-bottom: 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  line-height: 1.5;
+  color: var(--text);
+}
+#access-dialog button span { color: var(--muted); font-size: 13px; }
+#access-dialog .settings-body button:hover { background: var(--surface-subtle); }
+#access-dialog button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+#access-dialog button[aria-pressed="true"] strong::after { content: " · 已选择"; color: var(--accent); }
+#access-full strong { color: var(--danger); }
+#approval-dialog { width: min(680px, calc(100vw - 24px)); }
+#approval-time { padding: 5px 10px; background: var(--surface-subtle); border-radius: 20px; }
+#approval-body h3 { font-size: 13px; margin: 14px 0 6px; }
+#approval-body pre { margin: 0; padding: 12px; border-radius: 10px; background: var(--surface-subtle); white-space: pre-wrap; }
+#approval-target { border-left: 3px solid var(--accent); }
+#approval-body #approval-tool { font-size: 12px; color: var(--muted); }

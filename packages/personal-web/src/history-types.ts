@@ -20,7 +20,7 @@ export interface HistoryRun {
 	runId: string;
 	sessionId: string;
 	leafId: string | null;
-	kind: "prompt" | "controlled" | "compact" | "checks";
+	kind: "prompt" | "controlled" | "full" | "compact" | "checks";
 	status: "succeeded" | "failed" | "cancelled" | "interrupted";
 	startedAt: number;
 	durationMs?: number;

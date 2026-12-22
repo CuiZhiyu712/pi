@@ -1,0 +1,86 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>结构化数据集 · Personal Agent</title>
+{% from 'ui.html' import icon %}
+{% include 'navigation.html' %}
+<link rel="stylesheet" href="/account/assets/datasets.css">
+{% set base='/account/spaces/' ~ space[0] ~ '/' %}
+{% set path=base ~ 'datasets/' ~ did %}
+<main><header><div class="row">{{icon('data')}}数据中心 <i>/</i> <b>{{space[1]}}</b></div><a href="{{base}}data" class="soft">{{icon('folder')}}文件管理</a></header>
+<section class="contentpage tables">
+<div class="title"><div><h1>结构化数据集</h1><p>管理版本、选择字段并分配给智能体。</p></div>
+<button data-open="importer">{{icon('upload')}}导入数据</button></div>
+<dialog id="importer"><form method="post" action="{{base}}datasets/import" enctype="multipart/form-data">
+<h2>导入数据</h2>
+<label>数据集名称<input required name="name" maxlength="48" placeholder="同名导入将新增版本"></label>
+<label>数据来源<select name="source" id="source"><option value="">本地文件</option>{% for name,config in sources.items() %}<option value="{{name}}">{{config.driver}} · {{name}}</option>{% endfor %}</select></label>
+<label class="drop" id="file">{{icon('upload')}}选择 CSV、XLSX 或 JSON<input type="file" name="file" accept=".csv,.xlsx,.json" required></label>
+<p>上限 4 MB、2000 行、40 列。CSV 请使用 UTF-8，Excel 仅读取第一张表，JSON 使用对象数组。新版本需要单独授权。</p>
+<div class="row"><button type="button" data-close class="ghost">取消</button><button>确认导入</button></div></form></dialog>
+{% if not data %}<section class="panel blank">{{icon('data')}}<h2>创建第一个数据集</h2><p>导入后可以按列筛选、预览数据，并将选定行发送给智能体或工作流。</p><button data-open="importer">选择数据源</button></section>
+{% else %}
+{% set name,version,fields,records,source=data %}
+<div class="row version"><select id="versions" aria-label="数据集版本">{% for id,n,v,count,date in versions %}<option value="{{base}}datasets/{{id}}" {% if id==did %}selected{% endif %}>{{n}} · v{{v}}　{{count}} 行</option>{% endfor %}</select><small>来源　{{source}}</small><a href="#access" class="soft">{{icon('bot')}}授权管理</a></div>
+<section class="panel">
+<div class="row"><b>{{name}}</b><span class="badge done">v{{version}}</span><small>{{records|length}} 行 · {{fields|length}} 列</small></div>
+{% if view and view in sources %}
+<details><summary>同步视图 {{view}}</summary>
+<p>完整读取视图，按唯一键比较增删改。新快照只保留视图现有行，旧版本和授权保持不变。仅行序变化时跳过。</p>
+<form method="post" action="{{path}}/sync" class="row"><label>唯一键<select name="key">{% for field in fields %}<option value="{{loop.index0}}">{{field}}</option>{% endfor %}</select></label>
+<button>同步快照</button></form></details>
+{% if request.args.get('unchanged') %}<p>视图数据无变化，已跳过本次同步。</p>{% endif %}
+{% endif %}
+<div class="row" id="quality"><small>含缺失值 {{quality.incomplete}} 行　完全重复 {{quality.duplicates}} 行</small>
+<button class="soft" data-open="derive">清洗、标注与划分</button>
+{% if lineage %}<a href="{{base}}datasets/{{lineage[0]}}">父版本 D{{lineage[0]}}</a>
+{% if lineage[2] %}<a href="{{base}}experiments/{{lineage[2]}}">来源实验 #{{lineage[2]}}</a>{% endif %}{% endif %}
+{% if children %}<details><summary>衍生版本 {{children|length}}</summary>{% for id,title,v in children %}<a href="{{base}}datasets/{{id}}">{{title}} v{{v}}</a> {% endfor %}</details>{% endif %}</div>
+<dialog id="derive"><form method="post" action="{{path}}/derive">
+<h2>生成独立数据版本</h2>
+<label>名称<input name="target_name" value="{{name}}" maxlength="48" required></label>
+<div class="row">{% for key,title,value in [('first','起始行',1),('last','截止行',records|length)] %}<label>{{title}}<input type="number" min="1" max="{{records|length}}" name="{{key}}" value="{{value}}" required></label>{% endfor %}</div>
+<small>按原始行号划分，忽略表格筛选和勾选。新版本需单独授权。</small>
+<details><summary>标注或修正一个单元格</summary>
+<label>原始行号<input type="number" name="number" min="1" max="{{records|length}}"></label>
+<label>字段<select name="column">{% for key in fields %}<option value="{{loop.index0}}">{{key}}</option>{% endfor %}</select></label>
+<label>新内容<input name="label" maxlength="4000" placeholder="留空不修改"></label></details>
+<label><input type="checkbox" name="trim">去除文本首尾空白</label>
+<label><input type="checkbox" name="complete">删除含缺失值的行（包括纯空白）</label>
+<details><summary>整列脱敏，替换为 ***</summary>
+{% for key in fields %}<label><input type="checkbox" name="mask" value="{{loop.index0}}">{{key}}</label>{% endfor %}</details>
+<label><input type="checkbox" name="unique">处理后按整行去重，保留第一条</label>
+<div class="row"><button type="button" class="ghost" data-close>取消</button><button>保存新版本</button></div></form></dialog>
+<div class="row filters">
+<select id="column" aria-label="筛选列"><option value="">全部字段</option>{% for field in fields %}<option value="{{loop.index0}}">{{field}}</option>{% endfor %}</select>
+<label class="find">{{icon('search')}}<input id="keyword" maxlength="4000" placeholder="查找包含的内容"></label><button id="resetFilter" class="soft">清空</button>
+</div>
+<div class="tablewrap"><table><thead><tr><th>选择</th><th>行号 · 样本编号</th>{% for field in fields %}<th>{{field}}</th>{% endfor %}</tr></thead><tbody id="records"></tbody></table></div>
+<div class="row pages"><span id="counts"></span><button class="ghost" id="clearRows">清除选择</button><button class="soft" id="prev">上一页</button><button class="soft" id="next">下一页</button></div>
+</section>
+<div class="row version"><a class="soft" href="{{base}}evaluations?dataset={{did}}#setup">新建 Agent 评测</a>
+<a class="soft" href="{{base}}classification?dataset={{did}}">ML 分类评测</a>
+{% if g.admin %}<a class="soft" href="{{base}}exchange?dataset={{did}}">关联工程数据</a>{% endif %}</div>
+<div class="controls">
+<section class="panel" id="access"><h2>智能体授权</h2><small>仅对当前数据集版本和指定智能体版本生效。</small>
+{% for aid,rev,title,allowed in agents %}
+<form class="row grant" method="post" action="{{path}}/grant"><input type="hidden" name="agent" value="{{aid}}"><input type="hidden" name="version" value="{{rev}}">
+<span>{{title}} · v{{rev}}</span><button class="{{'soft' if allowed else ''}}" name="action" value="{{'revoke' if allowed else 'grant'}}">{{'撤销授权' if allowed else '授权'}}</button></form>
+{% else %}<p>还没有智能体。</p>{% endfor %}
+<a href="{{base}}agents">管理智能体 {{icon('arrow')}}</a></section>
+<section class="panel"><h2>批量运行</h2>
+<form id="batch" method="post" action="{{path}}/batch">
+<div id="selection"></div>
+<label>执行目标<select name="target" required><option value="">选择已授权的智能体或工作流</option>
+{% for aid,rev,title,allowed in agents if allowed %}<option value="agent/{{aid}}/{{rev}}">{{title}} · v{{rev}}</option>{% endfor %}
+{% for fid,title,rev,steps in flows %}<option value="flow/{{fid}}/{{rev}}">工作流 · {{title}} v{{rev}}</option>{% endfor %}</select></label>
+<small>工作流每个节点都需要授权。字段勾选后才会发送，可重命名。</small>
+<div class="mapping">{% for field in fields %}<div class="row"><label><input type="checkbox" name="field" value="{{loop.index0}}">{{field}}</label>{{icon('arrow')}}<input name="alias{{loop.index0}}" placeholder="{{field}}" maxlength="60" aria-label="映射 {{field}}"></div>{% endfor %}</div>
+<label>任务说明<textarea name="task" required rows="3" maxlength="1000" placeholder="例如，根据输入判断客户反馈的情绪，只输出类别。"></textarea></label>
+<small>每次最多 10 行。每行独立运行，选中的数据会传给 DeepSeek 并保存在运行记录中。撤销授权不会删除历史记录。</small><button id="execute" disabled>运行选中行</button>
+</form></section></div>
+<section class="panel" id="tasks"><div class="title"><h2>最近任务</h2><a class="soft" href="{{path}}#tasks">刷新</a></div>
+{% set states={'done':'完成','running':'运行中','queued':'排队中','failed':'失败','waiting':'待审批','rejected':'已拒绝'} %}
+{% for n,state,date,kind,id,answer in tasks %}<div class="row task"><b>第 {{n}} 行</b><span class="badge {{state}}">{{states[state]}}</span>
+<small>{{date.strftime('%m-%d %H:%M')}}</small><a href="{{base}}{{('flows/' ~ id ~ '#runs') if kind=='flows' else (id ~ '/#latest')}}">{{'工作流记录' if kind=='flows' else '查看对话'}}</a></div>
+{% else %}<p>暂无任务。请先在表格中勾选数据行。</p>{% endfor %}</section>
+<script type="application/json" id="rows">{{dict(rows=records[:10],total=records|length,did=did,lineage=lineage)|tojson}}</script>
+{% endif %}</section></main><script src="/account/assets/datasets.js"></script></html>

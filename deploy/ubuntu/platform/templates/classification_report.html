@@ -1,0 +1,7 @@
+<section class="panel hub"><h2>{{result.title}}</h2>
+{% if result.source %}<a href="{{base}}evaluations/{{result.source}}">原始评测 #{{result.source}}</a>{% endif %}
+<div class="inventory"><div><small>样本数</small><strong>{{result.count}}</strong></div><div><small>准确率</small><strong>{{(result.accuracy*100)|round(2)}}%</strong></div><div><small>宏平均 F1</small><strong>{{result.macro|round(4)}}</strong></div></div>
+<h2>按类别分析</h2>{% for s in result.stats %}<div class="entry"><b>{{s.label}} · {{s.total}} 条</b><span>精确率 {{s.precision|round(3)}}　召回率 {{s.recall|round(3)}}　F1 {{s.f1|round(3)}}</span></div>{% endfor %}
+<details open><summary>混淆矩阵 · 行为参考类别，列为预测类别</summary><div class="matrix"><table><thead><tr><th>参考 / 预测</th>{% for s in result.stats %}<th>{{s.label}}</th>{% endfor %}</tr></thead><tbody>{% for row in result.matrix %}{% set n=loop.index0 %}<tr><th>{{result.stats[n].label}}</th>{% for val in row %}<td class="{{'match' if n==loop.index0 else 'mismatch' if val}}">{{val}}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div></details>
+<label><input type="checkbox" id="miss">仅看未通过</label>
+{% for key,truth,pred in result.rows %}<div class="entry" data-miss="{{'yes' if truth!=pred else 'no'}}"><small>{{key}}</small><span>{{truth}} → {{pred}}</span><span class="badge {{'done' if truth==pred else 'failed'}}">{{'正确' if truth==pred else '错误'}}</span></div>{% endfor %}<p id="nomiss" hidden>全部正确。</p></section>

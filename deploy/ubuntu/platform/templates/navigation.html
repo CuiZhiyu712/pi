@@ -1,18 +1,56 @@
-<style>
-.platform-nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#fff;border-bottom:1px solid #dbe4e7;padding:12px 4%;font:14px/1.5 system-ui;color:#203746}
-.platform-nav strong{margin-right:auto;font-size:17px}
-.platform-nav a,.platform-nav button{font:inherit;color:#38566b;background:transparent;border:0;text-decoration:none;padding:8px 12px;border-radius:9px;cursor:pointer}
-.platform-nav a:hover,.platform-nav button:hover,.platform-nav [aria-current=page]{color:#076853;background:#e1f3ed}
-.platform-nav form{margin:0}
-@media(max-width:680px){.platform-nav strong{width:100%}.platform-nav{gap:2px;padding:10px}.platform-nav a,.platform-nav button{padding:6px}}
-</style>
-<nav class="platform-nav" aria-label="平台导航">
-<strong>Personal Agent</strong>
+{% from "ui.html" import icon,logo %}
+<link rel="stylesheet" href="/account/assets/ui.css">
+<link rel="stylesheet" href="/account/assets/unified.css">
+<script src="/account/assets/ui.js" defer></script>
+{% set base = '/account/spaces/' ~ space[0] ~ '/' if space else '/account/spaces/' %}
+{% set page='data' if request.path.endswith('/data') or request.endpoint in ('spaces.datasets','spaces.catalog') else request.endpoint %}
+{% if request.endpoint in ('spaces.classification','spaces.experiments') %}{% set page='spaces.evaluations' %}{% endif %}
+<link rel="stylesheet" href="/account/assets/shell.css">
+<link rel="stylesheet" href="/account/assets/guide.css">
+<script defer src="/account/assets/guide.js" data-base="{{base}}" data-space="{{1 if space and g.member else 0}}" data-admin="{{1 if g.admin else 0}}" data-module="{{'data' if request.path.endswith('/data') else 'classification' if result and result.grading=='classification' else (request.endpoint or 'overview').split('.')[-1]}}"></script>
+{% if space and g.member %}<script defer src="/account/assets/shell.js"></script>{% endif %}
+<button class="mobile ghost" data-toggle aria-label="打开菜单">{{ icon('panel') }}</button>
+<div class="veil" data-toggle></div>
+<aside class="rail scrollbar-hover">
+<div class="brand">{{logo()}}<span>Personal Agent</span><button class="ghost" data-toggle aria-label="收起菜单">{{icon('panel')}}</button></div>
 {% if g.member %}
-<a href="/account/spaces/" {% if request.endpoint=='spaces.home' %}aria-current="page"{% endif %}>私人工作台</a>
-{% if space %}<a href="/account/spaces/{{ space[0] }}/agents" {% if request.endpoint=='spaces.studio' %}aria-current="page"{% endif %}>智能体管理</a>{% endif %}
+{% if space %}<details class="switcher"><summary>{{icon('folder')}}<span>{{space[1]}}</span>{{icon('down')}}</summary>
+{% set module={'data':'catalog','spaces.overview':'overview','spaces.studio':'agents','spaces.flows':'flows','spaces.evaluations':'evaluations','spaces.console':'console','spaces.exchange':'exchange','spaces.shares':'shares'}.get(page,'') %}
+{% if page in ('spaces.runs','spaces.models','spaces.applications') %}{% set module=page.split('.')[1] %}{% endif %}
+{% for id,name in spaces %}<a href="/account/spaces/{{id}}/{{module}}">{{name}}</a>{% endfor %}
+<button data-open="newSpace" class="ghost">{{icon('plus')}}新建空间</button></details>{% endif %}
+{% if space %}<a class="primary newchat" href="{{base}}">{{icon('plus')}}新对话</a>{% endif %}
 {% endif %}
-<a href="/account/" {% if request.endpoint=='portal' %}aria-current="page"{% endif %}>账户与共享知识库</a>
-{% if g.admin %}<a href="/">管理工作台</a>{% endif %}
-<span>{{ g.user }}</span><form method="post" action="/account/logout"><button>退出登录</button></form>
+{% if space and g.member %}<div id="commands" data-base="{{base}}"></div>{% endif %}
+<nav aria-label="平台导航">
+{% macro item(path,title,key,endpoint) %}<a href="{{path}}" {% if page==endpoint %}aria-current="page"{% endif %}>{{icon(key)}}{{title}}</a>{% endmacro %}
+{% if g.member %}{{item(base ~ 'overview','空间概览','grid','spaces.overview')}}
+{{item(base,'私人工作台','chat','spaces.home')}}
+{% if space %}
+{{item(base ~ 'runs','运行中心','grid','spaces.runs')}}
+<small class="navgroup">开发与实验</small>
+{{item(base ~ 'agents','智能体管理','bot','spaces.studio')}}
+{{item(base ~ 'flows','工作流中心','flow','spaces.flows')}}
+{{item(base ~ 'catalog','数据中心','data','data')}}
+{{item(base ~ 'evaluations','评测中心','spark','spaces.evaluations')}}
+<small class="navgroup">发布与管理</small>
+{{item(base ~ 'applications','应用发布','panel','spaces.applications')}}
+{{item(base ~ 'models','模型与工具','spark','spaces.models')}}
+{{item(base ~ 'shares','资源共享','folder','spaces.shares')}}
+{% if g.admin %}{{item(base ~ 'exchange','资源关联','copy','spaces.exchange')}}{% endif %}
+{% endif %}{% endif %}
+{{item('/account/','共享知识库','book','portal')}}
+{% if g.admin %}{{item(base ~ 'console' if space else '/account/spaces/console','管理控制台','panel','spaces.console')}}
+{% if space %}{{item(base ~ 'tools/conversation','工程工具','file','spaces.tools')}}{% endif %}{% endif %}
 </nav>
+{% if page=='spaces.home' and space %}
+<details class="recent" open><summary>历史对话 {{icon('down')}}</summary>
+{% for id,title,agent,version,mode in chats %}<a href="{{base}}{{id}}/#latest" class="{{ 'active' if cid==id }}" title="{{title}}">{{title}}{% if agent %}<small>{{agent}} · v{{version}}</small>{% endif %}</a>
+{% else %}<small>对话将保存在这里</small>{% endfor %}</details>{% endif %}
+<div class="userbar"><span class="avatar">{{g.user[0]|upper}}</span>
+<a href="/account/">{{g.user}}<small>{{'管理员' if g.admin else '成员' if g.member else '只读用户'}}</small></a>
+<form action="/account/logout" method="post"><button class="ghost" title="退出登录" aria-label="退出登录">{{icon('logout')}}<span class="sr">退出登录</span></button></form></div>
+</aside>
+{% if space %}<dialog id="newSpace"><form method="post" action="/account/spaces/create"><h2>新建空间</h2>
+<label>名称<input name="name" maxlength="48" required></label><label>智能体指令<textarea name="instruction" maxlength="2000" required>你是我的个人助理，请用中文回答，注明不确定的信息。</textarea></label>
+<div class="row"><button class="ghost" type="button" data-close>取消</button><button>创建空间</button></div></form></dialog>{% endif %}

@@ -1,0 +1,24 @@
+.eval .cards,.eval .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.eval .cards:has(>:only-child){grid-template-columns:minmax(0,1fr)}
+.eval .score{margin-bottom:18px;border-top:3px solid var(--brand)}
+.eval .score:nth-child(2){border-color:#149a83}
+.eval .score strong{display:inline-block;font-size:32px;letter-spacing:-1px;margin:12px 6px 0 0}
+.eval progress{display:block;width:100%;accent-color:var(--brand);height:10px;margin:12px 0}
+.eval .score:nth-child(2) progress{accent-color:#149a83}
+.eval .history{margin-bottom:18px}
+.eval select{display:block;width:100%}
+.eval .history select{width:auto;margin-right:auto}
+.eval article{margin-top:18px;border-top:1px solid var(--line);padding-top:18px}
+.eval article p{margin:10px 0}
+.eval .reply{padding:14px;border-radius:12px;background:#f6f7fc;min-width:0}
+.eval .reply .row{justify-content:space-between;margin-bottom:8px}
+.eval .reply .ico{width:14px}
+.eval .reply>div:last-child{white-space:pre-wrap}
+.eval #miss{display:inline-block;vertical-align:middle;width:16px;height:16px;accent-color:var(--brand);margin:0 8px 0 0}
+.eval #setup .row{justify-content:flex-end;margin-top:16px}
+.eval #setup a{margin-right:auto}
+.eval .rubric{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:14px 0}
+.eval .rubric div{background:var(--tint);color:var(--brand);text-align:center;padding:9px 2px;border-radius:9px;font-size:13px}
+.eval .rubric b{display:block;font-size:16px}
+.eval #grading-note{padding:10px;background:var(--tint);border-radius:8px}
+@media(max-width:700px){.eval .cards{display:block}.eval .reply{margin-top:8px}.eval .history select{width:100%}}

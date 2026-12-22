@@ -1,0 +1,9 @@
+.rail nav{gap:2px;padding:6px 0 14px}.rail nav a{padding:7px 12px}.navgroup{margin:10px 12px 3px;font-size:11px;letter-spacing:.12em}
+.commandbar{margin-top:8px;gap:2px}.commandbar button{font-size:12px;padding:7px 9px}.commandbar button:first-child{flex:1;justify-content:space-between}kbd{font:11px system-ui;color:var(--muted)}
+.palette{width:min(520px,94vw);max-height:75vh}.palette a{display:block;padding:9px;border-radius:8px;overflow-wrap:anywhere}.palette a:hover,.palette a:focus-visible{background:var(--tint)}
+.pulse{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:18px}.pulse .row{margin:10px 0;flex-wrap:wrap}.pulse .row a{padding:8px 12px}.week{display:flex;align-items:end;flex:1;max-width:410px;min-width:min(100%,250px)}.week small{flex:1;text-align:center;font-size:11px}.week i{display:block;margin:3px auto;background:var(--brand);width:48%;border-radius:4px}
+.night{color-scheme:dark;--ink:#e6eaf5;--muted:#acb5ce;--line:#384259;--tint:#322f56;--brand:#ac9dff}
+.night body,.night main,.night .rail,.night main header,.night dialog,.night .panel,.night details,.night table,.night :is(input,select,textarea,option,th,td,pre,article,.card,.composer,.switcher,.ghost){background-color:#1c2333;color:var(--ink)}
+.night main,.night body{background-color:#131925}.night .rail nav a,.night .entry,.night .rail .recent a,.night .userbar a,.night .tabs a,.night a:hover{color:var(--ink)}.night .rail nav a[aria-current],.night .rail a:hover,.night .rail .recent .active,.night .soft{background:var(--tint);color:#ccc2ff}.night :is(button,.primary):not(.ghost,.soft){background:#5e4cca;color:white}
+.route-form{flex-wrap:wrap;align-items:end;margin-top:14px}.route-form label{flex:1;min-width:min(160px,100%)}.route-form code,.panel code{overflow-wrap:anywhere}
+.alerts a{display:block;margin:3px 6px;color:#ae5017;font-size:12px}.night .alerts a{color:#ffc797}

@@ -6,7 +6,9 @@
   <meta name="color-scheme" content="light dark">
   <title>Personal Agent · 工作台</title>
   <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/markdown.css">
   <link rel="stylesheet" href="/studio.css">
+  <link rel="stylesheet" href="/access.css">
   <script type="module" src="/client.js"></script>
 </head>
 <body>
@@ -196,10 +198,7 @@
         <form id="composer-form" class="composer">
           <label class="visually-hidden" for="prompt">发送给 Personal Agent</label>
           <textarea id="prompt" placeholder="描述你的任务，或提出一个代码问题…" rows="2"></textarea>
-          <label class="tool-permission">
-            <input id="allow-tool-requests" type="checkbox" autocomplete="off">
-            允许本轮申请写入文件、执行命令或调用外部工具，仍需逐项批准
-          </label>
+          <button id="allow-tool-requests" type="button" aria-haspopup="dialog" aria-controls="access-dialog" disabled>本轮权限 · 只读</button>
           <div class="composer-bottom">
             <div class="model-control">
               <span class="model-dot" aria-hidden="true"></span>
@@ -617,7 +616,7 @@
       <p>模型和凭证由本地 Pi profile 管理，浏览器不会保存或接收密钥。</p>
       <p>在终端运行 <code>personal-agent</code>，输入 <code>/login</code> 完成 provider 登录。使用 DeepSeek 时，请按照项目 <code>docs/usage.md</code> 的密钥文件说明启动，再刷新此页面。</p>
       <h3>工具权限</h3>
-      <p>对话默认只读。发送前可允许本轮申请修改文件、执行命令或调用外部工具，每次批准仅对当前操作有效。命令、扩展和 MCP 服务在本机运行，无沙箱隔离，可能访问工作区外的文件、网络或凭证。</p>
+      <p>对话默认只读。发送前点击「本轮权限」，可选逐项审批或完全访问。完全访问会自动允许本轮写入、命令和已启用的外部工具。命令、扩展和 MCP 服务在本机运行，无沙箱隔离，可能访问工作区外的文件、网络或凭证。下一轮恢复只读。</p>
       <h3>外观</h3>
       <button id="settings-theme" class="secondary-button">切换浅色 / 深色</button>
     </div>
@@ -692,9 +691,21 @@
     <div class="settings-body" id="delivery-content"></div>
   </dialog>
 
+  <dialog id="access-dialog" class="modal" aria-labelledby="access-title">
+    <div class="modal-header">
+      <div><h2 id="access-title">本轮权限</h2><p>仅对下一次发送生效，之后恢复只读。</p></div>
+      <button type="button" data-close="access-dialog" class="icon-button" aria-label="关闭权限选择">×</button>
+    </div>
+    <div class="settings-body">
+      <p id="access-path"></p>
+      <button type="button" id="access-read" aria-pressed="true"><strong>只读</strong><span>查看和搜索文件，分析代码。</span></button>
+      <button type="button" id="access-ask" aria-pressed="false"><strong>逐项审批</strong><span>每次写入文件、执行命令或调用外部工具前，先展示详情，等你批准。</span></button>
+      <button type="button" id="access-full" aria-pressed="false"><strong>完全访问</strong><span>本轮直接写入、执行命令和调用已启用的外部工具。命令和外部工具可访问工作区外的文件、网络和凭证。</span></button>
+    </div>
+  </dialog>
   <dialog id="approval-dialog" class="modal" aria-labelledby="approval-title" aria-describedby="approval-risk">
     <div class="modal-header">
-      <h2 id="approval-title">操作审批</h2>
+      <div><p class="eyebrow">逐项审批</p><h2 id="approval-title">操作审批</h2></div>
       <span id="approval-time"></span>
     </div>
     <div class="settings-body" id="approval-body">

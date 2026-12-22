@@ -3,6 +3,9 @@ set -euo pipefail
 systemctl is-active --quiet personal-agent-native
 systemctl is-active --quiet agent-portal
 systemctl is-active --quiet agent-knowledge
+systemctl is-active --quiet agent-encoder
+cd /opt/agent-portal
+python3 -c 'from retrieval import encode; assert encode("检索服务检查") is not None'
 curl -fsS --max-time 8 http://127.0.0.1:4317/api/state >/dev/null
 curl -fsS --max-time 8 --connect-to 49.234.14.236:443:127.0.0.1:443 https://49.234.14.236/account/ >/dev/null
 test "$(curl --max-time 8 --connect-to 49.234.14.236:443:127.0.0.1:443 -sS -w '%{http_code}' -o /dev/null https://49.234.14.236/api/state)" = 401

@@ -1,0 +1,17 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>资源共享</title>{% from 'ui.html' import icon %}{% include 'navigation.html' %}
+{% set labels={'agent':'智能体指令','dataset':'完整表格','report':'报告 JSON'} %}
+<main><header><div class="row">{{icon('folder')}}资源共享 <i>/</i> <b>{{space[1]}}</b></div><a class="soft" href="{{base}}catalog">数据中心</a></header>
+<section class="contentpage hub"><div class="title"><div><h1>资源共享</h1><p>指定一位成员或管理员，只开放选定版本。不会开放当前空间。</p></div></div>
+<section class="panel"><h2>从当前空间共享</h2>
+{% if resources %}<form method="post" id="share-form"><div class="row">
+<label>资源与版本<select required name="resource"><option value="">请选择资源</option>{% for key,(kind,id,v,title) in resources.items() %}<option value="{{key}}">{{labels[kind]}} · {{title}} v{{v}}</option>{% endfor %}</select></label>
+<label>接收账号<input required name="recipient" autocomplete="off" placeholder="准确填写账号名" maxlength="32"></label></div>
+<p>表格包含全部列和标准答案。报告包含输入、参考答案、模型回答及中间输出。智能体仅共享指令，不带入资料、历史或授权。接收方可保存副本，撤销只阻止之后的接收和下载。</p>
+<label><input type="checkbox" style="display:inline;width:auto" name="confirmed" value="yes" required> 已核对账号与内容，允许对方保存副本</label><button name="action" value="grant">确认共享</button></form>
+{% else %}<p>当前空间还没有可共享的资源。</p>{% endif %}</section>
+<div class="columns">
+{% for title,entries,mode in [('收到的共享',inbox,'receive'),('本空间已共享',sent,'revoke')] %}
+<section class="panel"><h2>{{title}}</h2>
+{% for id,kind,name,v,user in entries %}<form class="entry" method="post"><input type="hidden" name="share" value="{{id}}"><div><b>{{name}} v{{v}}</b><small>{{labels[kind]}} · {{user}}</small></div><button class="soft" name="action" value="{{mode}}">{{'撤销共享' if mode=='revoke' else '下载报告' if kind=='report' else '导入当前空间'}}</button></form>
+{% else %}<p>暂无记录</p>{% endfor %}</section>{% endfor %}</div></section></main></html>

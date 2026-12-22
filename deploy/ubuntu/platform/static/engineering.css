@@ -1,0 +1,8 @@
+:root,html body{--accent:#6453df;--accent-soft:#efedff;--accent-hover:#5140cd;--line:#e6e8f0;--sidebar:#f5f6fa;font-family:Inter,"Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+.navigation-sidebar.rail-only{display:none!important}
+.navigation-sidebar .feature-rail,#module-help,#settings-theme,.navigation-sidebar.rail-only~* #menu-toggle{display:none!important}
+html[data-theme=dark] body{--accent:#b6acff;--line:#384259;--sidebar:#1c2333;--accent-soft:#322f56}
+.feature-page,.workbench{background:var(--surface-subtle)}
+.feature-page :is(input,textarea,select,button){border-radius:9px}
+.feature-page h1{font-size:26px;letter-spacing:-.7px}
+@media(min-width:901px){.navigation-sidebar:not(.rail-only){width:245px;min-width:245px}}

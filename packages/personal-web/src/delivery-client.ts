@@ -224,7 +224,13 @@ function navigationButton(label: string, action: () => void): HTMLButtonElement 
 	return button;
 }
 
-const runLabels = { checks: "项目检查", prompt: "只读对话", controlled: "受控对话", compact: "上下文压缩" };
+const runLabels = {
+	checks: "项目检查",
+	prompt: "只读对话",
+	controlled: "逐项审批",
+	full: "完全访问",
+	compact: "上下文压缩",
+};
 const statuses = { succeeded: "完成", cancelled: "已取消", interrupted: "已中断", failed: "失败", running: "运行中" };
 const decisions = { approved: "已批准", cancelled: "已取消", expired: "已过期", denied: "已拒绝" };
 

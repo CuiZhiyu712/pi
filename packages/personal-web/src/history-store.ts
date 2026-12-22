@@ -155,7 +155,7 @@ function validRun(run: unknown, session: string, filename: string): run is Histo
 		(run.leafId === null || typeof run.leafId === "string") &&
 		typeof run.startedAt === "number" &&
 		filename === `${run.startedAt}-${run.runId}.json` &&
-		choice(run.kind, ["prompt", "controlled", "compact", "checks"]) &&
+		choice(run.kind, ["prompt", "controlled", "full", "compact", "checks"]) &&
 		choice(run.status, ["succeeded", "failed", "cancelled", "interrupted"]) &&
 		metric(run.durationMs) &&
 		optionalText(run.error) &&

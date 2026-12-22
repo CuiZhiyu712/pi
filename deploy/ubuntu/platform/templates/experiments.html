@@ -1,0 +1,45 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>实验对比与复核 · {{space[1]}}</title>
+{% from 'ui.html' import icon %}{% include 'navigation.html' %}
+<link rel="stylesheet" href="/account/assets/evaluations.css">
+{% set base='/account/spaces/' ~ space[0] ~ '/' %}
+{% set path=base ~ 'experiments/' ~ left.id %}
+<main><header><div class="row">{{icon('spark')}}评测中心 <i>/</i> {{space[1]}}</div>
+<a class="soft" href="{{base}}evaluations/{{left.id}}">返回报告 #{{left.id}}</a></header>
+<section class="contentpage eval">
+<div class="title"><div><h1>实验对比与复核</h1><p><a href="{{base}}datasets/{{left.did}}">{{left.dataset[0]}} v{{left.dataset[1]}}</a> · {{left.rows|length}} 个样本 · {{ {'exact':'精确匹配','judge_v1':'模型裁判 v1','classification':'分类准确率'}[left.grading] }}</p></div></div>
+<form class="panel history" method="get">
+<div class="pair"><label>当前实验 #{{left.id}}<select name="slot">{% for title in left.labels %}<option value="{{loop.index0}}" {% if loop.index0==left.slot %}selected{% endif %}>{{title}}</option>{% endfor %}</select></label>
+<label>对照报告<select name="other"><option value="">单独复核</option>{% for id,date in options %}<option value="{{id}}" {% if right and right.id==id %}selected{% endif %}>#{{id}} · {{date.strftime('%Y-%m-%d %H:%M')}}</option>{% endfor %}</select></label></div>
+<small>仅支持同一版本、字段、样本范围及评分方式。默认比较首个对象，可先选报告再切换对象。</small>
+<div class="row">{% if right and right.labels|length>1 %}<label>对照对象<select name="target">{% for title in right.labels %}<option value="{{loop.index0}}" {% if right.slot==loop.index0 %}selected{% endif %}>{{title}}</option>{% endfor %}</select></label>{% endif %}
+<label><input id="miss" type="checkbox" name="diff" value="1" {% if params.diff %}checked{% endif %}>仅看差异</label><button>查看结果</button></div></form>
+<div class="cards">{% for side in [left,right] if side %}<section class="panel score">
+<a href="{{base}}evaluations/{{side.id}}">#{{side.id}} · {{side.title}}</a><br>
+<strong>{{(100*side.passed/(side.rows|length))|round(1)}}%</strong> 原始通过率
+<progress aria-label="原始通过率" value="{{side.passed}}" max="{{side.rows|length}}"></progress>
+<small>{{side.stats}} · 复核后未通过 {{side.failures|length}} 条</small>
+{% if side.coverage %}{% set cited,total=side.coverage %}
+<p>RAG 引用覆盖率 {{(100*cited/total)|round(1)}}%（{{cited}} / {{total}}）</p>
+<small>在带检索来源的成功回答中，至少标注一个有效来源编号的比例。该指标不衡量引用或答案的准确率。</small>{% endif %}
+</section>{% endfor %}</div>
+<section class="panel"><div class="title"><h2>逐样本复核{% if right %} · {{changed|length}} 个原始结果有差异{% endif %}</h2>
+<form action="{{path}}/regression" method="post"><button name="slot" value="{{left.slot}}" {% if not left.failures %}disabled{% endif %}>保存回归集（{{left.failures|length}}）</button></form></div>
+<p>复核仅影响当前对象的回归集，原始评分保留。回归集包含全部页面未通过样本的输入和标准答案，需重新授权。</p>
+{% for n in numbers %}<article id="row{{n}}"><small>d{{left.did}}-r{{n}} {% if n in changed %} · 结果有差异{% endif %}</small>
+<p>{{left.rows[n].prompt}}</p><p>标准答案　<b>{{left.rows[n].expected}}</b></p>
+<div class="cards">{% for side in [left,right] if side %}{% set row=side.rows[n] %}
+<div class="reply"><div class="row"><b>{{side.title}}</b><span class="badge {{'done' if row.passed else 'failed'}}">{{row.label}}</span></div>
+<p>{{row.answer or '未返回回答'}}</p>
+{% if row.cited is defined %}<small>{{'有有效来源编号' if row.cited else '缺少有效来源编号'}}</small>{% endif %}
+{% if row.verdict %}{% for key,v in row.verdict.items() %}<small>{{key}}　{{v}} </small>{% endfor %}{% endif %}
+{% if row.review %}<p>复核{{'通过' if row.review.passed else '未通过'}} · {{row.review.reason}}</p><small>{{row.review.actor}} · {{row.review.date.strftime('%Y-%m-%d %H:%M')}}</small>{% endif %}
+{% if loop.first %}<details><summary>人工复核</summary><form method="post" action="{{path}}/review">
+<input type="hidden" name="slot" value="{{left.slot}}"><input type="hidden" name="number" value="{{n}}">
+<label>理由<input name="reason" required maxlength="500"></label>
+<button name="decision" value="pass">通过</button> <button name="decision" value="fail" class="soft">未通过</button>
+</form></details>{% endif %}</div>{% endfor %}</div></article>
+{% else %}<p>当前筛选下没有样本。</p>{% endfor %}
+{% if pages>1 %}<div class="row">{% if page>1 %}<a class="soft" href="?page={{page-1}}&amp;{{params|urlencode}}">上一页</a>{% endif %}
+<small>{{page}} / {{pages}}</small>{% if page<pages %}<a class="soft" href="?page={{page+1}}&amp;{{params|urlencode}}">下一页</a>{% endif %}</div>{% endif %}
+</section></section></main></html>

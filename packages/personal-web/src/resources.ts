@@ -26,7 +26,7 @@ interface Entry {
 const permissions = {
 	skill: "显式引用时将技能文本发给模型。不会自动运行脚本。",
 	extension: "加载即执行本机 Node 代码，拥有当前用户和工作台进程的全部权限。只启用完全信任的扩展。",
-	mcp: "启动本机进程，具有当前用户的文件和网络权限。模型调用前逐次确认。",
+	mcp: "启动本机进程，具有当前用户的文件和网络权限。模型调用遵循本轮权限。",
 };
 
 const parameters = Type.Object(

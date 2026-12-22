@@ -4,11 +4,13 @@ After=postgresql.service redis-server.service
 [Service]
 DynamicUser=yes
 Group=www-data
+SupplementaryGroups=agent-search
 WorkingDirectory=/opt/agent-portal
 RuntimeDirectory=agent-portal
 RuntimeDirectoryMode=0750
 LoadCredential=postgres:/etc/personal-agent/postgres.password
 LoadCredential=redis:/etc/personal-agent/redis.password
+LoadCredential=sources:/etc/personal-agent/sources.json
 ExecStart=/usr/bin/gunicorn -w 2 --umask 007 --bind unix:/run/agent-portal/http.sock gateway:app
 Restart=on-failure
 NoNewPrivileges=yes

@@ -1,0 +1,10 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Opik 任务集</title>{% include 'navigation.html' %}
+<main><header>Opik 任务集<a class="soft" href="{{base}}exchange#links">返回关联记录</a></header><section class="contentpage hub">
+{% if preview %}<section class="panel"><h2>{{preview.taskSet.name}}</h2><p>目标 {{preview.target.url}} · {{preview.target.workspace}} / {{preview.projectName}}</p>
+{% for sample in preview.taskSet.samples %}<details><summary>{{sample.sampleId}}</summary><b>{{sample.input}}</b><p>{{sample.expectedOutput}}</p></details>{% endfor %}
+<form method="post"><input type="hidden" name="task" value="{{preview.taskSet.taskSetId}}"><input type="hidden" name="consent" value="{{preview.consentId}}">
+<label><input style="display:inline;width:auto" type="checkbox" name="confirm" value="yes" required>确认向上述目标发送 {{preview.taskSet.samples|length}} 条输入和标准答案</label>
+<button name="action" value="publish">确认发布</button></form></section>
+{% else %}<section class="panel"><h2>{{'发布完成' if result.kind=='published' else '结果待核对'}}</h2>
+{% if result.kind=='published' %}<p>{{result.receipt.datasetName}} · {{result.receipt.versionId}}</p>{% else %}<p>请先核对目标平台与回执，避免重复提交。</p>{% endif %}</section>{% endif %}</section></main></html>

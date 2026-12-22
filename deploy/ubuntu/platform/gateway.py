@@ -11,8 +11,10 @@ import redis
 from flask import Flask, abort, g, redirect, render_template, request
 from werkzeug.security import check_password_hash, generate_password_hash
 from spaces import routes
+from applications import register_api
+from retrieval import index_shared, search
 
-app = Flask(__name__)
+app = Flask(__name__, static_url_path="/account/assets")
 app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024
 cookie = "__Host-agent"
 origin = "https://49.234.14.236"
@@ -53,6 +55,9 @@ def initialize(password):
 
 @app.before_request
 def identity():
+    if request.endpoint=="app_api" and "Origin" not in request.headers:
+        g.user,g.admin,g.member=None,False,False
+        return
     if request.method == "POST" and request.headers.get("Origin") != origin:
         abort(403)
     g.user = None
@@ -88,9 +93,14 @@ def login():
         return render_template("portal.html", error="用户名或密码错误"), 401
     token = secrets.token_urlsafe(32)
     cache.setex("login:" + token, 28800, f"{name}:{row[1]}")
-    response = redirect("/account/", 303)
+    response = redirect("/account/start", 303)
     response.set_cookie(cookie, token, max_age=28800, secure=True, httponly=True, samesite="Strict")
     return response
+
+
+@app.get("/account/start")
+def start():
+    return redirect("/account/spaces/overview" if g.member else "/account/")
 
 
 @app.post("/account/logout")
@@ -148,8 +158,9 @@ def publish():
             title, body = request.form["title"].strip(), request.form["body"].strip()
             if not 1 <= len(title) <= 100 or not 1 <= len(body) <= 12000:
                 abort(400)
-            cur.execute("INSERT INTO portal_docs(title,body,embedding) VALUES (%s,%s,%s::vector)",
+            cur.execute("INSERT INTO portal_docs(title,body,embedding) VALUES (%s,%s,%s::vector) RETURNING id",
                         (title, body, vector(title + body)))
+            index_shared(cur, cur.fetchone()[0], title, body, vector)
     return redirect("/account/", 303)
 
 
@@ -184,15 +195,27 @@ def portal():
             cur.execute("""SELECT question,status,answer,sources FROM portal_questions
                            WHERE actor=%s ORDER BY id DESC LIMIT 5""", (g.user,))
             questions = cur.fetchall()
+        hits = {}
         if query:
-            cur.execute("SELECT id,title,body FROM portal_docs ORDER BY embedding <=> %s::vector LIMIT 5", (vector(query),))
+            hits = {hit.doc: hit for hit in search(cur, query, vector, space_id=None, limit=5, unique_docs=True)}
+            ids = list(hits)
+            cur.execute("""SELECT id,title,body FROM portal_docs WHERE id=ANY(%s::bigint[])
+                           ORDER BY array_position(%s::bigint[], id)""", (ids, ids))
         else:
             cur.execute("SELECT id,title,body FROM portal_docs ORDER BY id DESC LIMIT 30")
         docs = cur.fetchall()
-    return render_template("portal.html", accounts=accounts, docs=docs, query=query, questions=questions)
+        spaces = []
+        if g.member:
+            cur.execute("SELECT id,name FROM spaces WHERE owner=%s ORDER BY id DESC",(g.user,))
+            spaces = cur.fetchall()
+    sid = request.cookies.get("__Host-space",type=int)
+    space = next((s for s in spaces if s[0]==sid),spaces[0] if spaces else None)
+    return render_template("portal.html", accounts=accounts, docs=docs, query=query, questions=questions, hits=hits,
+                           space=space,spaces=spaces)
 
 
 app.register_blueprint(routes(database, cache, vector))
+register_api(app,database)
 
 if __name__ == "__main__":
     import sys

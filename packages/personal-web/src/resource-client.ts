@@ -175,7 +175,7 @@ export function mountResourcePanel(form: HTMLFormElement): ResourcePanelControll
 	panel.append(
 		title,
 		element("p", scope),
-		element("p", "使用扩展或 MCP 工具前，需勾选允许本轮申请并逐次审批。"),
+		element("p", "使用已启用的扩展或 MCP 工具前，在「本轮权限」中选择逐项审批或完全访问。"),
 		reload,
 		status,
 		list,

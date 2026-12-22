@@ -1,0 +1,12 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>管理控制台</title>{% from 'ui.html' import icon %}{% include 'navigation.html' %}
+<main><header><div class="row">{{icon('panel')}}管理控制台 <i>/</i> <b>{{space[1]}}</b></div><a href="/account/#users" class="soft">账号与权限</a></header>
+<section class="contentpage hub"><div class="title"><div><h1>平台管理</h1><p>管理资源授权、外部连接和共享工程。私人资料按空间隔离。</p></div><a class="primary" href="{{base}}exchange">关联资源 {{icon('arrow')}}</a></div>
+<div class="columns"><section class="panel"><h2>业务中心</h2>
+{% for url,title,note in [('agents','智能体管理','版本与指令'),('catalog','数据中心','Agent 数据与 ML 数据'),('evaluations','评测中心','Agent、工作流与 ML 报告'),('overview','监控与审计','用量、成本与操作记录')] %}
+<a class="entry" href="{{base}}{{url}}"><div><b>{{title}}</b><small>{{note}}</small></div>{{icon('arrow')}}</a>{% endfor %}</section>
+<section class="panel"><h2>外部平台</h2>
+{% for name,url,note in [('Label Studio','ml-data','标注与回收'),('Opik','agent-evaluation','任务集与实验'),('MLflow','ml-evaluation','分类实验发布')] %}
+{% set state=states[loop.index0] %}<a class="entry" href="{{base}}tools/{{url}}"><div><b>{{name}}</b><small>{{note}}</small></div><span class="badge {{'done' if state=='ready'}}">{{{'ready':'已连接','disabled':'未配置','unauthenticated':'认证失败'}.get(state,'不可用')}}</span></a>{% endfor %}<p>同步到工程仅生成本机副本。向外部服务发布仍需单独确认。</p></section></div>
+<section class="panel"><h2>管理员共享工程</h2><p>以下工具沿用原工作目录和管理员权限，切换空间不会改变工程目录。</p><div class="row">{% for id,title in tools.items() %}<a class="soft" href="{{base}}tools/{{id}}">{{title}}</a>{% endfor %}</div></section>
+<section class="panel"><h2>启用账号</h2><div class="row">{% for role,n in roles %}<b>{{{'admin':'管理员','member':'成员','reader':'只读用户'}[role]}} {{n}}</b>{% endfor %}<a href="/account/#users">用户与权限</a></div></section></section></main></html>

@@ -1,0 +1,85 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>工作流中心 · Personal Agent</title>
+{% from 'ui.html' import icon %}
+{% include 'navigation.html' %}
+{% set base='/account/spaces/' ~ space[0] ~ '/' %}
+{% set modes={'chat':'普通对话','private':'私人资料','shared':'共享知识库'} %}
+<link rel="stylesheet" href="/account/assets/graph.css">
+{% set status={'queued':'排队中','running':'运行中','failed':'已中断','done':'已完成','waiting':'待审批','rejected':'已拒绝','approved':'已批准','pending':'未执行','skipped':'已跳过','paused':'已暂停','cancelled':'已取消'} %}
+<main>
+<header><div class="row">{{icon('flow')}}工作流中心 <i>/</i> <b>{{flow[1] if flow else '新建工作流'}}</b></div>
+<div class="row"><a class="soft" href="{{base}}flows">{{icon('plus')}}新建</a><button form="builder">保存工作流</button></div></header>
+<section class="builder">
+<aside class="library">
+<h3>我的工作流</h3>
+<select aria-label="打开工作流" id="saved"><option value="{{base}}flows">新建工作流</option>{% for id,name,version,steps in flows %}<option value="{{base}}flows/{{id}}" {% if flow and id==flow[0] %}selected{% endif %}>{{name}} · v{{version}}</option>{% endfor %}</select>
+<h3>智能体节点</h3>
+<small>点击添加，拖动调整顺序</small>
+{% for id,name,instruction,mode,version in agents %}
+<button class="source" type="button" data-name="{{name}}" data-key="{{id}}/{{version}}" data-mode="{{modes[mode]}}">
+<span class="tile bot">{{icon('bot')}}</span><span>{{name}}<small>{{modes[mode]}} · v{{version}}</small></span>{{icon('plus')}}</button>
+{% endfor %}
+<a class="soft" href="{{base}}agents">{{icon('plus')}}创建智能体</a>
+<h3>连线与分支</h3><small>点选输出圆点，再点目标节点的输入圆点。重复操作可断开。多个上游完成后合并结果，同时最多运行两个节点。</small>
+<button type="button" class="soft" id="linear">恢复顺序连线</button>
+<h3>工作流文件</h3>
+{% if flow %}<button type="button" class="soft" id="exportFlow">导出已保存版本</button>{% endif %}
+<label>导入为新工作流<input type="file" id="importFlow" accept=".json"></label>
+<small>仅引用本空间已有的智能体版本。导入后检查配置并保存。</small>
+</aside>
+<form id="builder" class="canvas" method="post" action="{{base}}flows">
+{% if flow %}<input type="hidden" name="fid" value="{{flow[0]}}"><input type="hidden" name="revision" value="{{flow[2]}}">{% endif %}
+<input class="flowname" name="name" required maxlength="48" aria-label="工作流名称" placeholder="输入工作流名称" value="{{flow[1] if flow else ''}}">
+<input type="hidden" name="rules" id="rules">
+<div class="viewtools"><button type="button" class="soft" id="zoomOut" aria-label="缩小">−</button><button type="button" class="soft" id="centerView">100%</button><button type="button" class="soft" id="zoomIn" aria-label="放大">＋</button><small>拖动画布空白处平移，点击比例复位</small></div>
+<div class="viewport"><div class="graph"><svg id="edges" aria-hidden="true"></svg>
+<div class="node fixed"><span class="tile data">{{icon('play')}}</span>开始 · 任务输入<button type="button" class="port out" aria-label="从任务输入连线"></button></div>
+<div id="nodes"></div>
+<div class="hint">从智能体列表添加第一个节点</div>
+<div class="node fixed"><span class="port"></span><span class="tile flow">{{icon('spark')}}</span>结束 · 输出结果</div></div></div>
+<p role="alert" id="notice"></p>
+</form>
+<aside class="inspector"><h3>运行与调试</h3>
+{% if flow %}
+<form id="run" method="post" action="{{base}}flows/{{flow[0]}}/run">
+<input type="hidden" name="revision" value="{{flow[2]}}">
+<label>任务输入<textarea rows="5" name="prompt" maxlength="4000" placeholder="输入本次工作流的任务…" required></textarea></label>
+<label>执行范围<select name="single"><option value="">完整工作流</option>{% for step in flow[3] %}<option value="{{loop.index0}}">单步 {{loop.index}} · {{step.name}}</option>{% endfor %}</select></label>
+<small>单步调试用任务输入模拟所有上游结果，仍检查条件和审批。</small>
+<small>版本 v{{flow[2]}} · 预留 <span id="cost"></span> 次额度，跳过及拒绝的节点也计入额度。</small>
+<button>{{icon('play')}}运行工作流</button></form>
+{% else %}<p>添加 1 至 6 个节点，保存后就可以运行。</p><small>展开节点配置可设置输入、条件、审批和执行轮数。</small>{% endif %}
+<h3 id="runs">最近运行</h3>
+{% for id,rev,steps,prompt,outputs,state,error,created,waiting in history %}
+<details class="run" {% if loop.first or state in ('waiting','running','queued') %}open{% endif %}><summary><span class="badge {{state}}">{{status[state]}}</span> #{{id}} · v{{rev}}</summary>
+<p>{{prompt}}</p>
+{% for step in steps %}<strong>{% if step.debug %}单步 {{step.debug}}{% else %}{{loop.index}}{% endif %}. {{step.name}} · v{{step.version}}</strong>
+{% if loop.index0 < outputs|length %}{% set item=outputs[loop.index0] %}
+<small>{{status[item.state|default('done')]}}{% if item.reviewer %} · 审批人 {{item.reviewer}}{% endif %}</small>
+{% if item.elapsed_ms is defined %}<details><summary>{{item.elapsed_ms}} ms · 模型调用 {{item.calls|length}} 次</summary><p>节点输入（前 4000 字）</p><p>{{item.input}}</p></details>{% endif %}
+{% for draft in item.drafts %}<details><summary>第 {{loop.index}} 轮</summary><p>{{draft}}</p></details>{% endfor %}
+{% if item.answer %}<article>{{item.answer}}</article><small>{{item.sources|join(' · ')}}</small>{% endif %}
+{% if item.error %}<p role="alert">{{item.error}}</p>{% endif %}
+{% if state=='waiting' and loop.index0==waiting %}
+<form class="review" action="{{base}}flows/{{flow[0]}}/review/{{id}}" method="post">
+<small>批准后执行节点，使用{{modes[step.mode]}}，共 {{step.repeat|default(1)}} 轮。运行创建后 24 小时内有效。</small>
+<input type="hidden" name="index" value="{{waiting}}"><button name="decision" value="approve">批准并继续</button><button class="soft" name="decision" value="reject">拒绝并结束</button></form>
+{% endif %}
+{% else %}<small>未执行</small>{% endif %}
+{% endfor %}{% if error %}<p role="alert">{{error}}</p>{% endif %}</details>
+{% else %}<small>暂无运行记录</small>{% endfor %}</aside></section>
+<template id="step"><div draggable="true" tabindex="0" class="node"><button type="button" class="port in" aria-label="连接输入"></button>{{icon('drag')}}<span class="tile bot">{{icon('bot')}}</span>
+<div class="nodebody"><strong></strong><small></small></div><input type="hidden" name="node">
+<button class="ghost" type="button" data-up aria-label="上移">↑</button><button class="ghost" type="button" data-down aria-label="下移">↓</button><button class="ghost" type="button" data-remove aria-label="移除">{{icon('close')}}</button>
+<details class="options"><summary>节点配置</summary>
+<label>节点类型<select class="kind"><option value="agent">智能体生成 / 分类</option><option value="retrieve">仅检索资料</option><option value="merge">合并文本</option></select></label>
+<label>输入模板<textarea class="mapping" maxlength="1000" rows="2" placeholder="{% raw %}原任务 {{input}}，上游节点 1 的结果 {{1}}{% endraw %}"></textarea></label><small>仅可引用直接上游。留空自动合并。调整顺序后请复核序号。</small>
+<label>输入来源<select class="routing"><option value="auto">按顺序接收</option><option value="start">直接接收任务输入</option><option value="custom">选择上游节点</option></select></label>
+<div class="parents"></div>
+<label>执行条件<select class="op"><option value="always">始终执行</option><option value="contains">输入包含</option><option value="excludes">输入不包含</option></select></label>
+<input class="term" placeholder="条件关键词" maxlength="80" hidden>
+<label>执行轮数<select class="repeat"><option value="1">1 轮</option><option value="2">2 轮 · 改进一次</option><option value="3">3 轮 · 改进两次</option></select></label>
+<label class="check"><input type="checkbox" class="approval">执行前由我审批</label></details>
+<button type="button" class="port out" aria-label="连接输出"></button></div></template>
+<script id="saved-steps" type="application/json">{{(flow[3] if flow else [])|tojson}}</script>
+<script src="/account/assets/flow.js" defer></script></main></html>

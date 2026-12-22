@@ -1,45 +1,46 @@
 <!doctype html>
 <html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>智能体管理 · {{ space[1] }}</title>
-<style>
-*{box-sizing:border-box}body{margin:0;font:15px/1.6 system-ui;color:#1a3040;background:#f6f8fa}
-main{max-width:1060px;margin:28px auto;padding:0 18px}
-h1{font-size:26px;margin:8px 0}h2{font-size:18px;margin:0;overflow-wrap:anywhere}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:16px;align-items:start}
-article,main>details{background:white;border:1px solid #dce5e9;border-radius:16px;padding:20px}
-main>details{margin:22px 0}summary{cursor:pointer;font-weight:600;color:#076853}
-.row{display:flex;align-items:center;flex-wrap:wrap;gap:14px}
-label{display:block;margin:12px 0}input,textarea,select{display:block;width:100%;border:1px solid #c6d4dc;border-radius:9px;padding:10px;font:inherit}
-textarea{resize:vertical}small,p{color:#546d7c}article p{white-space:pre-wrap;overflow-wrap:anywhere;max-height:9em;overflow:auto}
-a{color:#076853}button,.launch{background:#076853;color:white;padding:8px 14px;border-radius:9px;font:inherit;border:0;cursor:pointer;text-decoration:none}
-article details{margin-top:14px;border-top:1px solid #e7ecee;padding-top:10px}
-</style>
+{% from "ui.html" import icon %}
 {% include "navigation.html" %}
 {% set base='/account/spaces/' ~ space[0] ~ '/' %}
 {% set modes={'chat':'普通对话','private':'私人资料','shared':'共享知识库'} %}
-{% macro fields(name, instruction, mode) %}
+<link rel="stylesheet" href="/account/assets/studio.css">
+<script src="/account/assets/studio.js" defer></script>
+{% macro fields(name, instruction, mode, config={}) %}
+<label>从模板开始<select class="preset"><option value="">自定义</option><option value="research">资料研究</option><option value="review">代码审查</option><option value="classify">文本分类</option></select></label>
 <label>智能体名称<input required name="name" maxlength="48" value="{{ name }}" placeholder="例如 研究助手"></label>
 <label>指令<textarea name="instruction" required rows="5" maxlength="2000" placeholder="描述职责、回答方式和输出要求">{{ instruction }}</textarea></label>
 <label>默认资料来源<select name="mode">{% for key,label in modes.items() %}<option value="{{ key }}" {% if key==mode %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+<label>提示词变量<textarea name="variables" rows="2" maxlength="2000" placeholder="每行一个，例如 领域=财务"></textarea></label>
+<small>用 {% raw %}{{领域}}{% endraw %} 引用。试跑和发布时替换，草稿保留变量。</small>
+<label>输出要求<select name="format"><option value="text">跟随指令</option><option value="json" {{'selected' if config.format=='json'}}>JSON 对象（服务端校验）</option></select></label>
+<label>输出上限（Token）<input name="max_tokens" type="number" min="128" max="4096" placeholder="沿用场景上限" value="{{config.max_tokens or ''}}"></label>
+<small>可进一步降低场景上限，输出格式校验失败将停止任务。</small>
+<div class="row"><button type="button" class="soft save">保存草稿</button><button type="button" class="soft load">读取草稿</button></div>
+<label>试跑问题<textarea name="question" rows="2" maxlength="4000" placeholder="新窗口打开独立对话，使用 1 次额度"></textarea></label>
+<button class="soft debug" formaction="{{base}}studio/debug" formtarget="_blank" formnovalidate>试跑草稿</button>
+<output role="status"></output>
 {% endmacro %}
-<main>
-<a href="{{ base }}">返回 {{ space[1] }}</a>
+<main><header><div class="row">{{icon('bot')}}智能体管理 <i>/</i> <b>{{space[1]}}</b></div><a class="soft" href="{{base}}flows">编排工作流 {{icon('arrow')}}</a></header><section class="contentpage">
 <h1>智能体管理</h1>
+{% if g.admin %}<a class="soft" href="{{base}}exchange">关联工程智能体</a>{% endif %}
 <small>本空间已创建 {{ agents|length }} / 30 个智能体。保存修改将发布新版本，已有对话继续使用原版本。</small>
-<details {% if not agents %}open{% endif %}><summary>＋ 新建智能体</summary>
-<form method="post">{{ fields('','','chat') }}<button name="action" value="create">创建智能体</button></form></details>
+<details class="agentform" {% if not agents %}open{% endif %}><summary>＋ 新建智能体</summary>
+<form method="post" class="studio" data-url="{{base}}studio/0">{{ fields('','','chat') }}<button name="action" value="create">创建智能体</button></form></details>
 <div class="grid">
 {% for id,name,instruction,mode,version in agents %}
-<article><h2>{{ name }}</h2><small>版本 {{ version }}　·　{{ modes[mode] }}</small>
+<article><span class="tile {{['bot','flow','data'][loop.index0 % 3]}}">{{icon('bot')}}</span><h2>{{ name }}</h2><small>版本 {{ version }}　·　{{ modes[mode] }}</small>
 <p>{{ instruction }}</p>
 <a class="launch" href="{{ base }}?agent={{ id }}">发起对话</a>
-<details><summary>编辑</summary><form method="post">
+<details><summary>编辑</summary><form method="post" class="studio" data-url="{{base}}studio/{{id}}">
 <input type="hidden" name="agent" value="{{ id }}"><input type="hidden" name="version" value="{{ version }}">
-{{ fields(name,instruction,mode) }}<button name="action" value="edit">保存新版本</button></form></details>
+<details class="history"><summary>版本对比与回滚</summary><select aria-label="历史版本"></select><pre></pre><button type="button" class="soft restore" disabled>恢复到编辑区</button><small>确认差异后保存为新版本，历史版本保持不变。</small></details>
+{{ fields(name,instruction,mode,options.get(id,{})) }}<button name="action" value="edit">保存新版本</button></form></details>
 <details><summary>复制</summary><form method="post">
 <input type="hidden" name="agent" value="{{ id }}"><input type="hidden" name="version" value="{{ version }}">
 <label>副本名称<input name="name" maxlength="48" value="{{ name[:43] }} 副本" required></label>
 <button name="action" value="copy">创建副本</button></form></details>
 </article>
 {% else %}<p>创建第一个智能体后，就可以在新对话中选择它。</p>{% endfor %}
-</div></main></html>
+</div></section></main></html>

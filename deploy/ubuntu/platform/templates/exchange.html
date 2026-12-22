@@ -1,0 +1,18 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>资源关联</title>{% from 'ui.html' import icon %}{% include 'navigation.html' %}
+<main><header><div class="row">{{icon('copy')}}资源关联 <i>/</i> <b>{{space[1]}}</b></div><a class="soft" href="{{base}}console">管理控制台</a></header>
+<section class="contentpage hub"><div class="title"><div><h1>空间与工程</h1><p>只复制选定版本。工程副本对所有管理员可见，原版本保持不变。</p></div></div>
+<section class="panel"><h2>数据集 → 共享工程</h2><p>仅复制指定两列。Studio 最多 100 行，评测任务集最多 200 行。ML 样本按测试集导出，参考标签不作为人工标注。</p>
+{% for id,name,v,fields in versions %}<details {% if chosen==id %}open{% endif %}><summary>{{name}} · v{{v}} · D{{id}}</summary><form class="row" method="post">
+<input type="hidden" name="direction" value="export"><input type="hidden" name="dataset" value="{{id}}">{% include 'columns.html' %}
+<label>目标<select name="kind"><option value="ml">ML 数据</option><option value="studio">Studio 智能体数据</option><option value="task">Opik 本地任务集</option></select></label><button>复制到共享工程</button></form></details>{% else %}<a href="{{base}}datasets">先导入数据集</a>{% endfor %}</section>
+<div class="columns"><section class="panel"><h2>空间智能体 → 工程草稿</h2><small>只复制名称和指令，需在工程工具中重新配置模型、数据与工具。</small>
+{% for aid,v,name in agents %}<form class="entry" method="post"><input type="hidden" name="direction" value="export"><input type="hidden" name="agent" value="{{aid}}"><input type="hidden" name="version" value="{{v}}"><span>{{name}} v{{v}}</span><button class="soft" name="kind" value="draft">复制指令</button></form>{% endfor %}</section>
+<section class="panel"><h2>共享工程 → 本空间</h2><small>完整导入选定表格。智能体只启用原指令，使用普通对话模式，不继承权限。</small>
+{% for kind,key,name in sources %}<form class="entry" method="post"><input type="hidden" name="direction" value="import"><input type="hidden" name="key" value="{{key}}"><span>{{kind}} · {{name}}</span><button class="soft" name="kind" value="{{kind}}">关联到空间</button></form>{% else %}<p>没有可导入的资源。</p>{% endfor %}</section></div>
+<section class="panel"><h2>工程报告与标注</h2><a href="{{base}}classification">按运行编号关联 ML 报告</a>
+{% for run in batches if run.rule.kind=='classification' %}<form class="entry" method="post" action="{{base}}classification/studio"><span>Studio · {{run.id}}</span><button name="batch" value="{{run.id}}">导入分类报告</button></form>{% endfor %}</section>
+<section class="panel" id="links"><h2>关联记录</h2>{% for kind,key,id,v in links %}<div class="entry"><a href="{{base}}{{'agents' if kind in ('agent','draft') else 'evaluations/'~id if kind in ('ml-run','studio-run') else 'datasets/'~id}}">{{kind}} · #{{id}} v{{v}}</a><small>{{key}}</small>
+{% if kind=='ml' %}<form method="post" action="{{base}}annotations"><button class="soft" name="external" value="{{key}}">读取标注为新版本</button></form>{% endif %}
+{% if kind=='task' %}<form class="row" method="post" action="{{base}}exchange/opik"><input type="hidden" name="task" value="{{key}}"><button class="soft" name="action" value="preview">预览 Opik 发布</button><button class="ghost" name="action" value="reconcile">核对回执</button></form>{% endif %}
+<a class="soft" href="{{base}}tools/{{{'ml':'ml-data','task':'agent-evaluation','ml-run':'ml-evaluation','studio':'agent-data','annotation':'ml-data'}.get(kind,'studio')}}">打开工程</a></div>{% else %}<p>尚未关联工程资源。</p>{% endfor %}</section></section></main></html>

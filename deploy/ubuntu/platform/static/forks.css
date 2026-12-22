@@ -1,0 +1,24 @@
+/* Modified from LibreChat client/src/style.css. Copyright (c) 2026 LibreChat.
+   MIT, see librechat-LICENSE.txt. Scoped to portal navigation and chat. */
+:root{--chrome-bar-h:3.5rem;--resize-dur:300ms;--resize-ease:cubic-bezier(.22,1,.36,1);--scrollbar-size:.5rem;--border-medium:174 179 194}
+::-webkit-scrollbar{height:6px;width:var(--scrollbar-size)}
+::-webkit-scrollbar-thumb{background:rgb(var(--border-medium)/.65);border-radius:9999px}
+::-webkit-scrollbar-track{background:transparent}
+.scrollbar-hover{scrollbar-width:thin;scrollbar-color:transparent transparent}
+.scrollbar-hover:hover{scrollbar-color:rgb(var(--border-medium)) transparent}
+.scrollbar-hover::-webkit-scrollbar-thumb{background:transparent;transition:background-color .3s ease .5s}
+.scrollbar-hover:hover::-webkit-scrollbar-thumb{background:rgb(var(--border-medium));transition-delay:0s}
+/* Modified from Langflow src/frontend/src/style/classes.css. Copyright (c) 2024 Langflow.
+   MIT, see langflow-LICENSE.txt. Ports now connect vertically. */
+.canvas{--ring:248 77% 60%;--canvas-dot:240 12% 84%;pointer-events:all;cursor:default;background:radial-gradient(circle,hsl(var(--canvas-dot)) 1px, transparent 1.1px) center/18px 18px #f8f9fc}
+.canvas .node.dragging *{cursor:grabbing!important}
+.canvas .node:focus-visible{outline:2px solid hsl(var(--ring));outline-offset:3px;border-radius:.75rem}
+.canvas .port{position:absolute;left:50%;transform:translate(-50%,-50%);top:0;width:10px;height:10px;background:white;border:2px solid var(--brand);border-radius:50%}
+.canvas .port.out{top:100%}
+/* Modified from RAGFlow chunk-card/index.module.less.
+   Copyright 2026 The InfiniFlow Authors. All Rights Reserved.
+   Apache-2.0, see ragflow-LICENSE.txt. Less mixins expanded for the browser. */
+.chunkCard{width:100%;padding:18px 20px}
+.chunkCard .content{flex:1;white-space:pre-wrap;word-break:break-word;overflow-wrap:break-word}
+.chunkCard .contentEllipsis{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.chunkCard[open]{background:var(--tint)}

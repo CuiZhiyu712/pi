@@ -1,0 +1,12 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ML 分类评测</title>{% from 'ui.html' import icon %}{% include 'navigation.html' %}
+<main><header><div class="row">{{icon('spark')}}评测中心 <i>/</i> <b>{{space[1]}}</b></div><a class="soft" href="{{base}}evaluations">历史报告</a></header>
+<section class="contentpage hub"><div class="title"><div><h1>ML 分类评测</h1><p>使用已有版本与预测文件计算分类指标，不调用模型。也可从精确匹配报告直接生成。</p></div></div>
+<section class="panel"><h2>选择数据版本</h2><p>下载模板后填写 predicted_label，保留每行的 sample_id。按整个版本评测，答案列作为参考标签。</p>
+{% for id,name,v,fields,n in versions %}<details {% if id==chosen %}open{% endif %}><summary>{{name}} · v{{v}} · {{n}} 行</summary>
+<a href="{{base}}classification/{{id}}/template">下载预测模板</a>
+<form class="row" method="post" enctype="multipart/form-data"><input type="hidden" name="dataset" value="{{id}}">{% include 'columns.html' %}
+<label>预测文件<input name="file" type="file" accept=".json" required></label><button>生成报告</button></form></details>{% else %}<a href="{{base}}datasets">先导入数据集</a>{% endfor %}</section>
+{% if g.admin %}<section class="panel"><h2>关联工程 ML 实验</h2><p>先在资源关联中绑定数据版本，再输入工程中已完成的 ML 运行编号。</p>
+<form class="row" method="post" action="{{base}}classification/engineering"><input name="run" required placeholder="运行 UUID"><button>导入实验结果</button><a class="soft" href="{{base}}tools/ml-evaluation">打开工程 ML 评测</a></form></section>{% endif %}
+</section></main></html>

@@ -1,0 +1,39 @@
+#workspace-open {
+  min-width: 0;
+  flex: 1;
+  position: relative;
+  text-align: left;
+  padding: 4px 22px 4px 4px;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-small);
+  color: var(--text);
+}
+#workspace-open:hover { background: var(--surface-subtle); }
+#workspace-open::after {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  content: "⇄";
+  color: var(--muted);
+}
+#workspace-dialog .workspace-input {
+  width: 100%;
+  margin-top: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-small);
+  background: var(--surface-subtle);
+  color: var(--text);
+}
+#workspace-dialog .workspace-list { display: grid; gap: 8px; }
+#workspace-dialog .workspace-list button {
+  min-width: 0;
+  height: auto;
+  padding: 8px 12px;
+  text-align: left;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+#workspace-dialog [role="alert"] { color: var(--danger); }

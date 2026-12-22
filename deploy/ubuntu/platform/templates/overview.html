@@ -1,0 +1,19 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>空间概览 · {{space[1]}}</title>
+{% from 'ui.html' import icon %}{% include 'navigation.html' %}
+<main><header><div class="row">{{icon('grid')}} 空间概览 <i>/</i> <b>{{space[1]}}</b></div><a class="soft" href="{{base}}datasets">导入数据 {{icon('arrow')}}</a></header>
+<section class="contentpage hub"><div class="title"><div><h1>{{space[1]}}</h1><p>当前空间的资源、实验与模型用量</p></div><a class="primary" href="{{base}}evaluations#setup">{{icon('plus')}}新建评测</a></div>
+<div id="pulse" data-admin="{{1 if g.admin else 0}}"></div>
+<div class="inventory">{% for url,key,label in [('agents','bot','智能体'),('flows','flow','工作流'),('datasets','data','数据版本'),('evaluations','spark','评测报告')] %}
+<a class="panel row" href="{{base}}{{url}}"><span class="tile {{key}}">{{icon(key)}}</span><div><small>{{label}}</small><strong>{{counts[loop.index0]}}</strong></div></a>{% endfor %}</div>
+<div class="columns"><section class="panel"><div class="row"><h2>最近实验</h2><a href="{{base}}evaluations">全部报告</a></div>
+{% for eid,name,v,grade,ml,date in runs %}<a class="entry" href="{{base}}evaluations/{{eid}}"><span class="tile {{'data' if ml else 'spark'}}">{{icon('data' if ml else 'spark')}}</span><div><b>{{name}} · v{{v}}</b><small>{{'ML 分类' if ml else '模型裁判' if grade=='judge_v1' else '精确匹配'}} · #{{eid}}</small></div><small>{{date.strftime('%m-%d %H:%M')}}</small></a>{% else %}<p>尚未创建评测。选择数据集并授权一个智能体后即可开始。</p>{% endfor %}</section>
+<section class="panel"><div class="row"><h2>数据版本</h2><a href="{{base}}datasets">全部数据</a></div>
+{% for id,name,v,n in datasets %}<a class="entry" href="{{base}}datasets/{{id}}">{{icon('data')}}<div>{{name}} · v{{v}}<small>D{{id}} · {{n}} 行</small></div>{{icon('arrow')}}</a>{% else %}<p>导入 CSV、Excel 或 JSON，供智能体和 ML 实验共用。</p>{% endfor %}</section></div>
+<section class="panel"><div class="row"><h2>近七天模型用量</h2><small>仅含有调用记录的任务 · 累计请求时间</small></div>
+{% for name,n,t,ms,x,y,h,valid in usage %}<div class="entry"><b>{{name}}</b><div class="meter"><progress max="{{usage|sum(attribute=1)}}" value="{{n}}"></progress><small>{{n}} 次 · {{(ms/1000)|round(2)}} 秒</small></div><div>{{t if valid==n else '不完整'}} Tokens<small>输入 {{x if x is not none else '—'}} · 输出 {{y if y is not none else '—'}}</small></div></div>{% else %}<p>最近七天没有调用记录。</p>{% endfor %}
+{% if usage %}<details><summary>按单价估算费用</summary><p>填写每百万 Token 的同币种单价，仅在当前页面计算。缓存命中和输入用量缺失时不估算。</p>
+<form class="row" id="estimate" data-input="{{usage|sum(attribute=4) if usage|rejectattr(4,'none')|list|length==usage|length else ''}}" data-output="{{usage|sum(attribute=5) if usage|rejectattr(5,'none')|list|length==usage|length else ''}}" data-hit="{{usage|sum(attribute=6) if usage|rejectattr(6,'none')|list|length==usage|length else ''}}">
+{% for title in ['缓存命中','普通输入','输出'] %}<label>{{title}}<input type="number" min="0" step="any" required></label>{% endfor %}<button>估算</button><output></output></form></details>{% endif %}</section>
+<section class="panel"><h2>资源操作记录</h2>{% for actor,action,obj,date in events %}<div class="entry"><small>{{date.strftime('%m-%d %H:%M')}}</small><span>{{actor}} · {{action}}</span><small>{{obj}}</small></div>{% else %}<p>暂无授权、关联或分类操作。</p>{% endfor %}</section>
+</section></main><script src="/account/assets/estimate.js"></script></html>

@@ -19,6 +19,7 @@ test("static shell provides a labeled button and page for every route and only t
 		"branch-dialog",
 		"compact-dialog",
 		"delivery-dialog",
+		"access-dialog",
 		"approval-dialog",
 	]);
 	assert.doesNotMatch(html, /sidebar-scrim|class="scrim"/);

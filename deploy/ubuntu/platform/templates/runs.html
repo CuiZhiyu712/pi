@@ -1,0 +1,53 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>运行中心 · {{space[1]}}</title>
+{% from 'ui.html' import icon %}{% include 'navigation.html' %}
+{% set base='/account/spaces/' ~ space[0] ~ '/' %}
+<link rel="stylesheet" href="/account/assets/runs.css">
+<main><header><div class="row">{{icon('flow')}} 运行中心 <i>/</i> <b>{{space[1]}}</b></div>
+<a class="soft" href="{{base}}overview">空间用量</a></header>
+<section class="contentpage hub runs">
+<div class="title"><div><h1>运行中心</h1><p>查看执行进度和模型请求耗时。排队中的独立任务可以暂停或取消，评测子任务请在报告中查看。</p></div></div>
+<section class="panel">
+<form class="row" method="get">
+<label>任务类型<select name="kind"><option value="">全部类型</option>
+{% for key,name in kinds.items() %}<option value="{{key}}" {% if key==kind %}selected{% endif %}>{{name}}</option>{% endfor %}</select></label>
+<label>运行状态<select name="status"><option value="">全部状态</option>
+{% for key,name in states.items() %}<option value="{{key}}" {% if key==status %}selected{% endif %}>{{name}}</option>{% endfor %}</select></label>
+<button>查询</button><a href="?kind={{kind}}&amp;status={{status}}&amp;page={{page}}">刷新</a></form>
+{% for r in items %}
+<article class="entry" id="{{r.kind}}-{{r.job_id}}">
+<div class="run-info">
+<small>{{r.local_time.strftime('%Y-%m-%d %H:%M:%S')}} · {{kinds[r.kind]}} · {{space[0]}}/{{r.kind}}/{{r.job_id}}
+{% if r.parent %} · 重试自 #{{r.parent}}{% elif r.child %} · 已重试 #{{r.child}}{% endif %}</small>
+<a href="{{base}}{{r.path}}"><strong>{{r.title}}</strong>{% if r.version %} · v{{r.version}}{% endif %}</a>
+{% if r.dataset_id %}<a href="{{base}}datasets/{{r.dataset_id}}">D{{r.dataset_id}} · v{{r.dataset_version}}</a>{% endif %}
+{% if r.error %}<small class="run-error">{{r.error}}</small>{% endif %}
+{% if r.outputs %}<small>已完成 {{r.outputs|selectattr('state','equalto','done')|list|length}} / {{r.outputs|length}} 个节点</small>{% endif %}
+<small>{{r.models|join('、') or '模型未记录'}} · {{r.total_tokens if r.total_tokens is not none else '未知'}} Tokens ·
+{{(r.ms/1000)|round(2) ~ ' 秒' if r.ms is not none else '耗时未知'}}</small>
+</div>
+<span class="badge {{r.status}}">{{states.get(r.status,r.status)}}</span>
+<div class="run-actions">
+<a href="{{base}}{{r.path}}">{{'查看报告' if r.evaluation_id else '前往审批' if r.status=='waiting' else '查看详情'}} {{icon('arrow')}}</a>
+{% if not r.evaluation_id and r.status in ('queued','paused') %}
+<form method="post" action="{{base}}runs/{{r.kind}}/{{r.job_id}}">
+<input type="hidden" name="revision" value="{{r.revision}}">
+{% if r.status=='queued' %}<button class="soft" name="action" value="pause">暂停</button>
+{% elif r.recent %}<button name="action" value="resume">恢复</button>{% else %}<small>已超过 24 小时</small>{% endif %}
+<button class="ghost" name="action" value="cancel">取消任务</button></form>
+{% elif r.app and r.status=='failed' %}
+<a href="{{base}}applications">返回应用重新提交</a>
+{% elif not r.evaluation_id and r.status=='failed' and not r.child %}
+<details><summary>重试</summary>
+<form method="post" action="{{base}}runs/{{r.kind}}/{{r.job_id}}">
+<input type="hidden" name="revision" value="{{r.revision}}">
+<label><input type="checkbox" required name="confirmed" value="yes">已核对上次请求，确认可再次计费。已完成的工作流节点会保留。</label>
+<button name="action" value="retry">确认重试</button></form></details>
+{% endif %}</div>
+</article>
+{% else %}<p>当前筛选条件下暂无任务。</p><a href="{{base}}">发起对话</a>{% endfor %}
+<div class="row">
+{% if page>1 %}<a href="?kind={{kind}}&amp;status={{status}}&amp;page={{page-1}}">上一页</a>{% endif %}
+<small>第 {{page}} 页</small>
+{% if more %}<a href="?kind={{kind}}&amp;status={{status}}&amp;page={{page+1}}">下一页</a>{% endif %}
+</div></section></section></main></html>

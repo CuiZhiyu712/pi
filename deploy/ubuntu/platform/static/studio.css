@@ -1,0 +1,6 @@
+.studio {display:grid;gap:10px;min-width:0}
+.studio output {color:var(--brand);overflow-wrap:anywhere}
+.studio .history pre {white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;max-height:260px;overflow:auto}
+.studio .history select {margin-block:10px}
+.studio .row {flex-wrap:wrap}
+.studio label {min-width:0}

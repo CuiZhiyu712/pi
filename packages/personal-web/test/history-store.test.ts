@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { type TestContext, test } from "node:test";
 import { HistoryStore } from "../src/history-store.ts";
 import type { HistoryRun } from "../src/history-types.ts";
+import { startServer } from "../src/server.ts";
 import { WorkbenchService } from "../src/service.ts";
 
 async function fixture(t: TestContext) {
@@ -73,29 +74,32 @@ test(
 			for await (const _chunk of request) {
 			}
 			requests++;
-			const delta =
-				requests === 2
-					? {
-							tool_calls: [
-								{
-									index: 0,
-									id: "write-call",
-									type: "function",
-									function: {
-										name: "write",
-										arguments: JSON.stringify({ path: "new.txt", content: "written" }),
-									},
+			const write = requests === 2 || requests === 4;
+			const delta = write
+				? {
+						tool_calls: [
+							{
+								index: 0,
+								id: requests === 2 ? "write-call" : "full-call",
+								type: "function",
+								function: {
+									name: "write",
+									arguments: JSON.stringify({
+										path: requests === 2 ? "new.txt" : "full.txt",
+										content: "written",
+									}),
 								},
-							],
-						}
-					: { content: "done" };
+							},
+						],
+					}
+				: { content: "done" };
 			const chunk = JSON.stringify({
 				id: "local",
 				choices: [
 					{
 						index: 0,
 						delta: { role: "assistant", ...delta },
-						finish_reason: requests === 2 ? "tool_calls" : "stop",
+						finish_reason: write ? "tool_calls" : "stop",
 					},
 				],
 				usage: { prompt_tokens: 12, completion_tokens: 3, total_tokens: 15 },
@@ -128,7 +132,8 @@ test(
 			JSON.stringify({ defaultProvider: "fixture", defaultModel: "test" }),
 		);
 		let service = await WorkbenchService.create(options);
-		t.after(() => service.dispose());
+		let close = () => service.dispose();
+		t.after(() => close());
 		function settle() {
 			return new Promise<void>((resolve) => {
 				const inspect = () => {
@@ -196,6 +201,38 @@ test(
 		assert.deepEqual((await service.history()).runs, []);
 		assert.equal(requests, 3);
 		assert.equal(await readFile(join(options.cwd, "new.txt"), "utf8"), "written");
+		const host = await startServer({ service, port: 0 });
+		close = host.close;
+		const current = service.snapshot();
+		const grant = {
+			message: "write",
+			access: "full",
+			epoch: current.epoch,
+			sessionId: current.activeSessionId,
+			leafId: current.branch.leafId,
+		};
+		const send = (body: object, origin: string) =>
+			fetch(`${host.url}/api/prompt`, {
+				method: "POST",
+				headers: { "content-type": "application/json", origin, "sec-fetch-site": "same-origin" },
+				body: JSON.stringify(body),
+			});
+		assert.equal((await send(grant, "https://example.org")).status, 403);
+		assert.equal((await send({ ...grant, epoch: "stale" }, host.url)).status, 409);
+		let dialogs = 0;
+		const stop = service.subscribe(() => {
+			if (service.snapshot().approval) dialogs++;
+		});
+		assert.equal((await send(grant, host.url)).status, 200);
+		await settle();
+		stop();
+		assert.equal(dialogs, 0);
+		assert.equal(await readFile(join(options.cwd, "full.txt"), "utf8"), "written");
+		const full = (await service.history()).runs[0];
+		assert.equal(full.kind, "full");
+		assert.equal(full.delivery?.actions[0]?.status, "passed");
+		assert.equal(service.snapshot().workspace.readOnly, true);
+		assert.equal((await send(grant, host.url)).status, 409);
 	},
 );
 

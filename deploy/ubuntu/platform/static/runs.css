@@ -1,0 +1,11 @@
+.runs .panel>form.row{align-items:flex-end;justify-content:flex-start;flex-wrap:wrap}
+.runs form.row label{flex:1 1 140px;max-width:260px}
+.runs .entry:target{border-top-color:var(--brand)}
+.runs .run-info{flex:1 1 260px;display:grid;gap:4px}
+.runs .run-info>a{width:fit-content;max-width:100%}
+.runs .run-actions{display:grid;gap:6px;justify-items:end;max-width:min(100%,280px)}
+.runs .run-actions form{display:flex;flex-wrap:wrap;gap:8px}
+.runs .run-actions input[type=checkbox]{width:auto;vertical-align:middle}
+.runs .run-actions details{border:0;padding:0}
+.runs .run-error{color:#b74e29}
+@media(max-width:600px){.runs .run-info{flex-basis:100%}.runs .run-actions{max-width:100%}}

@@ -1,0 +1,25 @@
+[Unit]
+Description=Local Chinese knowledge retrieval encoder
+[Service]
+DynamicUser=yes
+Group=agent-search
+RuntimeDirectory=agent-encoder
+RuntimeDirectoryMode=0750
+UMask=0007
+WorkingDirectory=/opt/agent-encoder
+ExecStartPre=/usr/bin/rm -f /run/agent-encoder/embed.sock
+ExecStart=/opt/agent-encoder/bin/python -I /opt/agent-portal/encoder.py
+Environment=OPENBLAS_NUM_THREADS=1
+Environment=TOKENIZERS_PARALLELISM=false
+Restart=on-failure
+RestartSec=3
+MemoryMax=448M
+CPUQuota=180%
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+[Install]
+WantedBy=multi-user.target

@@ -20,6 +20,7 @@ import {
 } from "./client-helpers.ts";
 import { mountDeliveryPanel } from "./delivery-client.ts";
 import { mountEvaluationPanel } from "./evaluation-client.ts";
+import { renderMarkdown } from "./markdown.ts";
 import { mountMlPanel, renderButtonListPreservingFocus } from "./ml-client.ts";
 import { mountMlEvaluationPanel } from "./ml-evaluation-client.ts";
 import { mountMlflowPanel } from "./mlflow-client.ts";
@@ -28,7 +29,9 @@ import { mountProjectPanel } from "./project-client.ts";
 import { mountResourcePanel } from "./resource-client.ts";
 import type { ChatMessage, TraceRecord, WorkbenchSnapshot } from "./shared.ts";
 import { mountStudio } from "./studio/client.ts";
+import { mountWorkbenchLayout } from "./workbench-layout.ts";
 import { isWorkspacePage, WorkspaceNavigation, workspacePages } from "./workspace-navigation.ts";
+import { mountWorkspaceSwitcher } from "./workspace-switcher.ts";
 
 type DetailTab = "overview" | "input" | "output" | "timing";
 const statusLabels: Record<TraceRecord["status"], string> = {
@@ -89,7 +92,26 @@ const projectPanel = mountProjectPanel();
 const resourcePanel = mountResourcePanel(get("project-form", "form"));
 const deliveryPanel = mountDeliveryPanel();
 const studio = mountStudio((page) => workspaceNavigation.navigate(page));
-const allowToolRequests = get("allow-tool-requests", "input");
+const updateLayout = mountWorkbenchLayout();
+const allowToolRequests = get("allow-tool-requests", "button");
+const accessDialog = get("access-dialog", "dialog");
+const accessModes = ["read", "ask", "full"] as const;
+type AccessMode = (typeof accessModes)[number];
+let access: AccessMode = "read";
+
+function setAccess(mode: AccessMode) {
+	access = mode;
+	renderAccess();
+	for (const candidate of accessModes)
+		get(`access-${candidate}`, "button").setAttribute("aria-pressed", String(mode === candidate));
+	accessDialog.close();
+}
+
+function renderAccess() {
+	const mode = snapshot?.workspace.activeAccess ?? access;
+	allowToolRequests.dataset.mode = mode;
+	allowToolRequests.textContent = `本轮权限 · ${{ read: "只读", ask: "逐项审批", full: "完全访问" }[mode]} ▾`;
+}
 const workspaceNavigation = new WorkspaceNavigation(
 	{
 		settings: {
@@ -189,8 +211,14 @@ function acceptSnapshot(next: WorkbenchSnapshot, source: SnapshotSource = "http"
 		syncComposerHeight(prompt);
 	}
 	const change = projectionChange(snapshot, next);
+	if (
+		change === "session" ||
+		snapshot?.epoch !== next.epoch ||
+		snapshot?.branch.leafId !== next.branch.leafId ||
+		(next.isStreaming && !snapshot?.isStreaming)
+	)
+		setAccess("read");
 	if (change !== "preserve") {
-		if (change === "session") allowToolRequests.checked = false;
 		if (change === "session" || !next.trace.some((record) => record.id === selectedRecordId))
 			selectedRecordId = undefined;
 		messageViews.clear();
@@ -202,6 +230,7 @@ function acceptSnapshot(next: WorkbenchSnapshot, source: SnapshotSource = "http"
 		}
 	}
 	snapshot = next;
+	renderAccess();
 	get("workspace-name", "strong").textContent = next.workspace.name;
 	get("workspace-path", "small").textContent = next.workspace.path;
 	get("workspace-path", "small").title = next.workspace.path;
@@ -328,27 +357,6 @@ function renderModels(): void {
 	modelSelect.value = snapshot.selectedModel ? `${snapshot.selectedModel.provider}/${snapshot.selectedModel.id}` : "";
 }
 
-function renderMarkdown(text: string): HTMLElement {
-	const body = element("div", "markdown");
-	const parts = text.split(/(```[^\n]*\n[\s\S]*?(?:```|$))/g);
-	for (const part of parts) {
-		if (part.startsWith("```")) {
-			const pre = element("pre");
-			pre.append(element("code", "", part.replace(/^```[^\n]*\n/, "").replace(/```$/, "")));
-			body.append(pre);
-		} else {
-			for (const segment of part.split(/(\*\*[^*]+\*\*|`[^`\n]+`)/g)) {
-				if (segment.startsWith("**") && segment.endsWith("**"))
-					body.append(element("strong", "", segment.slice(2, -2)));
-				else if (segment.startsWith("`") && segment.endsWith("`"))
-					body.append(element("code", "", segment.slice(1, -1)));
-				else body.append(document.createTextNode(segment));
-			}
-		}
-	}
-	return body;
-}
-
 function updateMessage(message: ChatMessage): void {
 	let view = messageViews.get(message.id);
 	if (!view) {
@@ -368,9 +376,11 @@ function updateMessage(message: ChatMessage): void {
 	// Do not destroy the user's active text selection while a streaming snapshot arrives.
 	const selection = window.getSelection();
 	if (selection && !selection.isCollapsed && selection.anchorNode && view.body.contains(selection.anchorNode)) return;
+	const expanded = view.body.querySelector("details")?.open ?? false;
 	view.body.replaceChildren();
 	if (message.thinking) {
 		const thinking = element("details", "thinking");
+		thinking.open = expanded;
 		thinking.append(element("summary", "", "思考记录"), renderMarkdown(message.thinking));
 		view.body.append(thinking);
 	}
@@ -570,6 +580,7 @@ function renderRoadmap(): void {
 }
 
 function renderWorkspacePage(page: (typeof workspacePages)[number]): void {
+	updateLayout(page);
 	get("main-workspace", "main").dataset.activePage = page;
 	for (const candidate of workspacePages) get(`${candidate}-page`, "section").hidden = candidate !== page;
 	for (const button of document.querySelectorAll<HTMLButtonElement>(".feature-nav-item[data-page]")) {
@@ -650,9 +661,12 @@ async function sendPrompt(): Promise<void> {
 	renderControls();
 	renderError();
 	try {
-		const allowRequests = allowToolRequests.checked;
-		allowToolRequests.checked = false;
-		acceptSnapshot(await request("/api/prompt", { message: draft.trim(), allowRequests }), "accepted");
+		const grant =
+			access === "full"
+				? { access, epoch: snapshot.epoch, sessionId: snapshot.activeSessionId, leafId: snapshot.branch.leafId }
+				: { allowRequests: access === "ask" };
+		setAccess("read");
+		acceptSnapshot(await request("/api/prompt", { message: draft.trim(), ...grant }), "accepted");
 	} catch (error) {
 		runSubmission = settleDraft(runSubmission, prompt.value, { kind: "rejected" }).submission;
 		showError(error);
@@ -663,6 +677,13 @@ async function sendPrompt(): Promise<void> {
 }
 
 function wireControls(): void {
+	mountWorkspaceSwitcher(() => snapshot?.workspace.path);
+	setAccess("read");
+	allowToolRequests.onclick = () => {
+		get("access-path", "p").textContent = snapshot?.workspace.path ?? "";
+		openDialog("access-dialog");
+	};
+	for (const mode of accessModes) get(`access-${mode}`, "button").onclick = () => setAccess(mode);
 	renderWorkspacePage(workspaceNavigation.currentPage);
 	syncComposerHeight(prompt);
 	for (const button of document.querySelectorAll<HTMLButtonElement>(".feature-nav-item[data-page]"))

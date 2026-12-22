@@ -1,0 +1,36 @@
+.canvas .flowname{margin-inline:auto}
+.viewport{overflow:auto;max-height:70vh;overscroll-behavior:contain;background:radial-gradient(#ada2e555 1px,transparent 1px) 0 0/18px 18px;cursor:move;touch-action:pan-y}
+.viewport .graph{transform-origin:top center;padding-top:20px}
+.viewtools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:10px auto}
+.viewtools button{padding:6px 10px}
+.library input[type=file]{max-width:100%;font-size:12px}
+.graph .node{cursor:auto}
+.graph .options textarea{width:100%}
+.inspector select{max-width:100%}
+.graph{position:relative;padding:1px 18px}
+.graph #edges{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#edges path{fill:none;stroke:#a89eeb;stroke-width:2;stroke-linejoin:round}
+#edges path.highlight{stroke:#523bd2;stroke-width:3}
+.canvas .graph .node:after{display:none}
+.graph .node{max-width:360px}
+.graph button.port{width:15px;height:15px;padding:0;cursor:crosshair;z-index:2}
+.graph button.port:before{content:'';position:absolute;inset:-6px}
+.graph .connecting,.graph button.port:hover,.graph button.port:focus-visible{box-shadow:0 0 0 4px #6553df22;border-color:#6453df}
+.graph .connecting .out,.graph button.port:hover{background:var(--brand)}
+#nodes .node{flex-wrap:wrap}
+#nodes .nodebody{min-width:55px}
+.options{flex-basis:100%;border-top:1px solid #ebecf5;padding-top:6px;margin-top:4px}
+.options summary{font-size:12px;color:#6252c9}
+.options label{font-size:13px;margin:8px 0 0}
+.options select{display:block;width:100%;padding:6px;margin:4px 0}
+.options .check{display:flex;gap:8px;align-items:center}
+.options .check input{width:16px;height:16px;accent-color:var(--brand);margin:0}
+.inspector .run strong{display:block;margin-top:14px}
+.run .waiting{background:#fff1d8;color:#8b5707}
+.run .rejected{background:#ffeaea;color:#a01818}
+.review{margin-top:10px;background:#faf7f0;border-radius:10px;padding:12px}
+.inspector .review button{margin:8px 0 0}
+.library #linear{margin-top:14px;width:100%}
+.canvas #notice{position:sticky;bottom:10px;z-index:3;color:#533fb6}
+.canvas #notice:not(:empty){background:#f0edff;padding:9px;border-radius:10px}
+@media(max-width:760px){.graph{padding:1px 12px}.canvas{padding-inline:5px}.graph .tile{width:28px;height:28px}#nodes .node{gap:4px}}

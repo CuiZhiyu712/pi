@@ -1,0 +1,88 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>评测中心 · Personal Agent</title>
+{% from 'ui.html' import icon %}
+{% include 'navigation.html' %}
+<link rel="stylesheet" href="/account/assets/evaluations.css">
+{% set base='/account/spaces/' ~ space[0] ~ '/' %}
+<main><header><div class="row">{{icon('spark')}}评测中心 <i>/</i> <b>{{space[1]}}</b></div>
+<a href="{{base}}datasets" class="soft">{{icon('data')}}管理数据集</a></header>
+<section class="contentpage eval">
+<div class="title"><div><h1>评测中心</h1><p>按数据版本查看智能体、工作流和 ML 分类实验。</p></div>
+<a class="soft" href="{{base}}classification">ML 分类评测</a>
+{% if versions %}<button data-open="setup">{{icon('plus')}}新建评测</button>{% endif %}</div>
+{% if versions %}
+<dialog id="setup"><h2>新建评测</h2>
+<form method="post" action="{{base}}evaluations" id="launch">
+<label>数据集版本<select name="dataset" id="dataset">{% for id,name,v,n in versions %}
+<option value="{{id}}" {% if id==did %}selected{% endif %}>{{name}} · v{{v}} · {{n}} 行</option>{% endfor %}</select></label>
+{% if agents and fields|length>1 %}
+<div class="pair">{% for key,label in [('question','输入列'),('reference','标准答案列')] %}
+<label>{{label}}<select name="{{key}}">{% for field in fields %}<option value="{{loop.index0}}" {% if key=='reference' and loop.index==2 %}selected{% endif %}>{{field}}</option>{% endfor %}</select></label>
+{% endfor %}</div>
+<div class="pair"><label>起始行<input name="start" type="number" min="1" value="1" required></label>
+<label>样本数<input name="count" type="number" min="1" max="10" value="1" required></label></div>
+{% for label in ['评测对象','对比对象（可选）'] %}<label>{{label}}<select name="target" {% if loop.first %}required{% endif %}>
+<option value="">{{'选择已授权的版本' if loop.first else '不对比'}}</option>
+<optgroup label="智能体">{% for aid,rev,name in agents %}<option value="{{aid}}/{{rev}}" data-cost="1">{{name}} · v{{rev}}</option>{% endfor %}</optgroup>
+{% for fid,title,rev,steps,cost in flows %}<optgroup label="工作流 · {{title}} v{{rev}}">
+{% for step in steps %}<option data-cost="{{cost}}" value="flow/{{fid}}/{{rev}}/{{loop.index0}}">{{title}} v{{rev}} · 第 {{loop.index}} 步 {{step.name}}</option>{% endfor %}
+</optgroup>{% endfor %}
+</select></label>{% endfor %}
+<label>评分方式<select name="grading"><option value="exact">精确匹配 · 分类与提取</option><option value="judge_v1">模型裁判 · 开放式回答</option></select></label>
+<p id="grading-note">仅向被测对象发送输入列，标准答案留在服务器。</p>
+<p>工作流运行全部符合条件的节点，只为选定步骤评分。该步骤跳过或流程失败均计为失败。仅显示所有节点已授权且无需审批的工作流。</p>
+<p>每行按全部节点的执行轮数预留额度。调用 DeepSeek 会产生费用。</p>
+{% else %}<p>请准备至少两列数据，并在数据中心授权智能体版本。</p>{% endif %}
+<div class="row"><a href="{{base}}datasets/{{did}}#access">管理授权</a><button type="button" class="ghost" data-close>取消</button>
+{% if agents and fields|length>1 %}<button id="evaluate">开始评测</button>{% endif %}</div>
+</form></dialog>
+{% endif %}
+{% if result %}
+{% set judged=result.grading=='judge_v1' %}
+<div class="row history"><select aria-label="历史报告" id="history">{% for id,name,v,date in history %}
+<option value="{{base}}evaluations/{{id}}" {% if id==result.id %}selected{% endif %}>#{{id}} · {{name}} v{{v}} · {{date.strftime('%Y-%m-%d %H:%M')}}</option>
+{% endfor %}</select><a href="{{base}}evaluations/{{result.id}}" class="soft">刷新结果</a>
+<a class="soft" href="{{base}}evaluations/{{result.id}}/export" download>导出 JSON</a>
+{% if not result.pending %}<a class="primary" href="{{base}}experiments/{{result.id}}">实验对比与复核</a>{% endif %}
+<a class="soft" href="{{base}}datasets/{{result.did}}">查看数据 {{icon('arrow')}}</a></div>
+{% if result.grading=='classification' %}{% include 'classification_report.html' %}{% else %}
+<div class="cards">
+{% for score in result.scores %}<section class="panel score">
+<div class="row">{{icon('flow' if score.kind=='flow' else 'bot')}}<b>{{score.title}}</b><span class="badge done">v{{score.version}}</span></div>
+{% if score.finished==result.count %}<strong>{{(100*score.passed/result.count)|round(1)}}%</strong> {{'通过率' if judged else '正确率'}}
+{% else %}<strong>{{score.finished}} / {{result.count}}</strong> 已完成{% endif %}
+<progress aria-label="通过比例" max="{{result.count}}" value="{{score.passed}}"></progress>
+<small>通过 {{score.passed}}　{{'需改进' if judged else '不匹配'}} {{score.finished-score.passed-score.errors-score.judge_errors}}　执行失败 {{score.errors}}{% if judged %}　裁判失败 {{score.judge_errors}}{% endif %}</small>
+{% if judged %}
+<div class="rubric">{% for key,value in score.averages.items() %}<div>{{key}}<b>{{value}} / 5</b></div>{% endfor %}</div>
+<small>裁判 · 已评分 {{score.graded}} 条 · {{score.judge_calls}} 次调用 · {{score.judge_tokens if score.judge_tokens is not none else '—'}} Tokens · {{(score.judge_ms/1000)|round(2)}} 秒</small>
+{% endif %}
+{% if score.calls %}<p>{{score.calls}} 次调用 · {{score.tokens if not score.missing else '用量不完整'}} {% if not score.missing %}Tokens{% endif %} · 累计调用 {{(score.ms/1000)|round(2)}} 秒</p>
+{% elif score.finished %}<p>{{'无历史用量记录' if score.missing else '未记录模型调用'}}</p>{% endif %}
+</section>{% endfor %}</div>
+<section class="panel"><div class="title"><h2>样本明细</h2><label><input type="checkbox" id="miss">仅看未通过</label></div>
+<p>{{result.input}} → {{result.expected}} · 第 {{result.start}} 至 {{result.start+result.count-1}} 行</p>
+<small>{% if judged %}DeepSeek 裁判 v1 · 三项均达到 4 分才通过。均分仅统计已评分样本，模型判断需要人工复核。{% else %}去除首尾空白后完全一致才算通过。{% endif %}失败计入总数。{% if result.pending %}还有 {{result.pending}} 个结果待返回，请稍后刷新。{% endif %}</small>
+{% for n,case in result.cases.items() %}
+<article data-miss="{{'yes' if case.miss else 'no'}}"><div class="row"><small>第 {{n}} 行</small><b>{{case.prompt}}</b></div>
+<p>标准答案　<b>{{case.expected}}</b></p><div class="cards">
+{% for item in case.results %}{% set score=result.scores[loop.index0] %}
+<div class="reply"><div class="row"><a href="{{base}}{{('flows/' ~ item.cid ~ '#runs') if score.kind=='flow' else (item.cid ~ '/#latest')}}">{{score.title}} · v{{score.version}} {{icon('arrow')}}</a>
+<span class="badge {{'done' if item.label=='通过' else 'failed' if item.label!='等待结果'}}">{{item.label}}</span></div>
+<div>{{item.answer or '…'}}</div>
+{% if item.verdict %}<div class="rubric">{% for key in score.averages %}<div>{{key}}<b>{{item.verdict[key]}} / 5</b></div>{% endfor %}</div>
+<p>裁判理由　{{item.verdict['理由']}}</p>{% endif %}
+{% if item.outputs %}<details><summary>查看本次工作流各步输出</summary>
+{% for output in item.outputs %}<p>第 {{loop.index}} 步　{{output.answer or output.error or ('已跳过' if output.state=='skipped' else '未完成')}}</p>{% endfor %}</details>{% endif %}
+{% if item.calls %}<details><summary>调用明细 · {{item.calls|length}} 次</summary>
+{% for call in item.calls %}<p>{{call.model}} · {{call.ms}} ms<br>输入 {{call.prompt_tokens|default('—')}} · 输出 {{call.completion_tokens|default('—')}} Tokens</p>{% endfor %}</details>{% endif %}
+</div>{% endfor %}</div></article>
+{% endfor %}<p id="nomiss" hidden>暂无未通过样本。</p></section>
+{% if result.grading=='exact' and not result.pending %}<div class="panel"><h2>将回答作为分类预测</h2>
+<p>仅适用于输出单个类别的实验。按当前样本范围计算混淆矩阵、准确率与宏平均 F1。</p>
+{% for score in result.scores %}<form method="post" action="{{base}}classification"><input type="hidden" name="evaluation" value="{{result.id}}"><button class="soft" name="slot" value="{{loop.index0}}">{{score.title}} v{{score.version}} · 生成分类报告</button></form>{% endfor %}</div>{% endif %}
+{% endif %}
+{% else %}<section class="panel"><h2>创建第一份评测报告</h2>
+<p>准备包含问题和标准答案的表格，给对应智能体版本授权。每次可评测 1 至 10 行，适合分类、编号提取等固定答案任务。</p>
+<a href="{{base}}datasets">前往数据中心 {{icon('arrow')}}</a></section>{% endif %}
+</section></main><script src="/account/assets/evaluations.js"></script></html>

@@ -36,7 +36,7 @@ interface ActiveRun {
 	approving?: boolean;
 	activeSteps: Map<string, HistoryStep>;
 	id: string;
-	kind: "prompt" | "controlled" | "compact" | "checks";
+	kind: HistoryRun["kind"];
 	controller: AbortController;
 	tracker?: DeliveryTracker;
 	session: AgentSession;
@@ -76,6 +76,8 @@ export class WorkbenchService {
 			const lifetime = run.controller.signal;
 			const combined = signal ? AbortSignal.any([signal, lifetime]) : lifetime;
 			if (combined.aborted) return "cancelled";
+			// The grant belongs to this run only. History records its mode, not a manual decision.
+			if (run.kind === "full") return "approved";
 			run.approving = true;
 			try {
 				// A process killed while the dialog is open leaves evidence, never a reusable grant.
@@ -245,7 +247,17 @@ export class WorkbenchService {
 		return {
 			epoch: this.epoch,
 			revision: this.revision,
-			workspace: { path: this.options.cwd, name: basename(this.options.cwd), readOnly: !this.run?.tracker },
+			workspace: {
+				path: this.options.cwd,
+				name: basename(this.options.cwd),
+				readOnly: !this.run?.tracker,
+				activeAccess:
+					this.run?.kind === "full"
+						? "full"
+						: this.run?.kind === "controlled" || this.run?.kind === "checks"
+							? "ask"
+							: undefined,
+			},
 			approval: this.approvals.pending,
 			delivery: this.delivery,
 			previousDelivery: this.previousDelivery,
@@ -315,10 +327,10 @@ export class WorkbenchService {
 	}
 
 	/** Start a prompt in the background so HTTP remains available for abort. */
-	prompt(message: string, mode: "prompt" | "controlled" = "prompt"): void {
+	prompt(message: string, mode: "prompt" | "controlled" | "full" = "prompt"): void {
 		this.startRun(mode, async (session) => {
 			session.setActiveToolsByName(
-				mode === "controlled" ? [...readTools, "edit", "write", "bash", ...this.resources.toolNames] : readTools,
+				mode === "prompt" ? readTools : [...readTools, "edit", "write", "bash", ...this.resources.toolNames],
 			);
 			try {
 				await session.prompt(this.resources.expand(message), { expandPromptTemplates: false });
@@ -445,7 +457,8 @@ export class WorkbenchService {
 		};
 		this.run = run;
 		this.historyWarning = undefined;
-		if (kind === "checks" || kind === "controlled") {
+		const trackDelivery = kind === "checks" || kind === "controlled" || kind === "full";
+		if (trackDelivery) {
 			if (this.delivery?.files.length) this.previousDelivery = this.delivery;
 			this.delivery = undefined;
 		}
@@ -457,7 +470,7 @@ export class WorkbenchService {
 			try {
 				await this.saveRecovery();
 				await this.saveHistory(run);
-				if (!run.cancelled && (kind === "controlled" || kind === "checks")) {
+				if (!run.cancelled && trackDelivery) {
 					const commands = checks ?? (await this.projects.read()).checks;
 					run.tracker = await DeliveryTracker.start(this.options.cwd, run.id, commands);
 				}
@@ -742,7 +755,8 @@ export class WorkbenchService {
 			}
 			if (
 				run?.session === session &&
-				(((run.kind === "prompt" || run.kind === "controlled") && event.type === "agent_settled") ||
+				(((run.kind === "prompt" || run.kind === "controlled" || run.kind === "full") &&
+					event.type === "agent_settled") ||
 					(run.kind === "compact" && event.type === "compaction_end"))
 			) {
 				// A completed native operation cannot be cancelled while its result/sidecar is being finalized.

@@ -3,6 +3,21 @@ import socket
 from pathlib import Path
 from flask import Blueprint, abort, g, redirect, render_template, request
 from psycopg2.extras import execute_values
+from retrieval import chunks, search
+from flows import register, reserve
+from datasets import register_datasets
+from evaluations import register_evaluations
+from unified import register_unified
+from bridge import native,register_bridge
+from classification import register_classification
+from shares import register_shares
+from runs import register_runs
+from studio import register_studio, generation_options
+from psycopg2.extras import Json
+from experiments import register_experiments
+from models import register_models
+from plugins import register_plugins
+from applications import register_apps
 
 
 def routes(database, cache, vector):
@@ -27,18 +42,25 @@ def routes(database, cache, vector):
         return space
 
     @bp.get("/")
-    @bp.get("/<int:sid>/")
+    @bp.route("/<int:sid>/data", methods=["GET", "POST"])
+    @bp.route("/<int:sid>/", methods=["GET","POST"])
     @bp.get("/<int:sid>/<int:cid>/")
     def home(sid=None, cid=None):
         with database() as cur:
             cur.execute("SELECT id,name FROM spaces WHERE owner=%s ORDER BY id DESC", (g.user,))
             spaces = cur.fetchall()
             if not sid and spaces:
-                return redirect(f"/account/spaces/{spaces[0][0]}/")
+                recent = request.cookies.get("__Host-space",type=int)
+                active = next((item[0] for item in spaces if item[0]==recent), spaces[0][0])
+                return redirect(f"/account/spaces/{active}/")
             if sid is None:
                 return render_template("spaces.html", spaces=spaces)
             space = owned(cur, sid)
-            cur.execute("SELECT id,title FROM space_docs WHERE space_id=%s ORDER BY id DESC", (sid,))
+            query = request.form.get("search","").strip()[:250]
+            matches = search(cur, query, vector, space_id=sid, limit=5) if query else []
+            cur.execute("""SELECT d.id,d.title,count(c.semantic),count(c.doc_id) FROM space_docs d
+                           LEFT JOIN space_chunks c ON c.doc_id=d.id WHERE d.space_id=%s
+                           GROUP BY d.id ORDER BY d.id DESC""", (sid,))
             docs = cur.fetchall()
             cur.execute("""SELECT c.id,c.title,v.name,v.version,v.mode FROM conversations c
                            LEFT JOIN private_agent_versions v ON (v.space_id,v.agent_id,v.version)=
@@ -54,9 +76,10 @@ def routes(database, cache, vector):
                 cur.execute("""SELECT question,status,answer,sources FROM turns
                                WHERE chat_id=%s ORDER BY id""", (cid,))
                 turns = cur.fetchall()
-        return render_template("spaces.html", spaces=spaces, space=space, docs=docs,
+        template = "data.html" if request.path.endswith("/data") else "spaces.html"
+        return render_template(template, spaces=spaces, space=space, docs=docs,
                                chats=chats, cid=cid, turns=turns, agents=agents, selected=selected,
-                               chosen=request.args.get("agent", type=int))
+                               chosen=request.args.get("agent", type=int), query=query, matches=matches)
 
     def list_agents(cur, sid):
         cur.execute("""SELECT a.id,v.name,v.instruction,v.mode,v.version
@@ -65,12 +88,41 @@ def routes(database, cache, vector):
                        WHERE a.space_id=%s ORDER BY a.id DESC""", (sid,))
         return cur.fetchall()
 
+    register(bp, owned, list_agents, database, cache)
+    register_datasets(bp, owned, database, cache, reserve)
+    register_evaluations(bp, owned, database, cache)
+    register_unified(bp, owned, database, native)
+    register_bridge(bp,owned,database)
+    register_classification(bp,owned,database)
+    register_shares(bp,owned,database)
+    register_runs(bp,owned,database,cache)
+    register_studio(bp,owned,database,cache)
+    register_experiments(bp,owned,database)
+    register_models(bp,owned,database)
+    register_plugins(bp,owned,database,native)
+    register_apps(bp,owned,database)
+
+    @bp.get("/<int:sid>/docs/<int:doc>")
+    def preview(sid, doc):
+        with database() as cur:
+            owned(cur, sid)
+            cur.execute("SELECT title,body FROM space_docs WHERE id=%s AND space_id=%s", (doc,sid))
+            row = cur.fetchone()
+            if not row:
+                abort(404)
+        return {"title": row[0], "body": row[1]}
+
     @bp.get("/<int:sid>/agents")
     def studio(sid):
         with database() as cur:
             space = owned(cur, sid)
             agents = list_agents(cur, sid)
-        return render_template("agents.html", space=space, agents=agents)
+            cur.execute("""SELECT v.agent_id,v.generation FROM private_agent_versions v JOIN private_agents a
+                           ON (a.space_id,a.id,a.version)=(v.space_id,v.agent_id,v.version) WHERE a.space_id=%s""",(sid,))
+            options=dict(cur.fetchall())
+            cur.execute("SELECT id,name FROM spaces WHERE owner=%s ORDER BY id DESC", (g.user,))
+            spaces = cur.fetchall()
+        return render_template("agents.html", space=space, agents=agents, spaces=spaces, options=options)
 
     @bp.post("/<int:sid>/agents")
     def save_agent(sid):
@@ -91,7 +143,10 @@ def routes(database, cache, vector):
                     abort(409, "智能体已更新，请刷新页面后重试。")
             if action == "copy":
                 instruction, mode = current[2:4]
+                cur.execute("SELECT generation FROM private_agent_versions WHERE space_id=%s AND agent_id=%s AND version=%s",(sid,aid,current[4]))
+                options=cur.fetchone()[0]
             else:
+                options=generation_options()
                 instruction, mode = request.form["instruction"].strip(), request.form["mode"]
             if not 1 <= len(instruction) <= 2000 or mode not in ("chat", "private", "shared"):
                 abort(400, "请检查智能体指令和默认资料来源。")
@@ -107,8 +162,8 @@ def routes(database, cache, vector):
                 cur.execute("INSERT INTO private_agents(space_id,name) VALUES (%s,%s) RETURNING id",
                             (sid, name))
                 aid, version = cur.fetchone()[0], 1
-            cur.execute("""INSERT INTO private_agent_versions(space_id,agent_id,version,name,instruction,mode)
-                           VALUES (%s,%s,%s,%s,%s,%s)""", (sid, aid, version, name, instruction, mode))
+            cur.execute("""INSERT INTO private_agent_versions(space_id,agent_id,version,name,instruction,mode,generation)
+                           VALUES (%s,%s,%s,%s,%s,%s,%s)""", (sid, aid, version, name, instruction, mode, Json(options)))
         return redirect(f"/account/spaces/{sid}/agents", 303)
 
     @bp.post("/create")
@@ -147,7 +202,6 @@ def routes(database, cache, vector):
         file = request.files["file"]
         title = Path(file.filename or "").name[:160]
         text = extract(title, file.read(4194305))
-        chunks = [(i, text[i:i+900]) for i in range(0, len(text), 800) if text[i:i+900].strip()]
         with database() as cur:
             cur.execute("SELECT id FROM spaces WHERE id=%s FOR UPDATE", (sid,))
             cur.execute("SELECT count(*) FROM space_docs WHERE space_id=%s", (sid,))
@@ -157,9 +211,9 @@ def routes(database, cache, vector):
                         (sid, title, text))
             doc = cur.fetchone()[0]
             execute_values(cur, "INSERT INTO space_chunks(doc_id,part,body,embedding) VALUES %s",
-                           [(doc, i, body, vector(body)) for i, body in chunks],
+                           [(doc, i, body, vector(title + " " + body)) for i, body in chunks(text)],
                            template="(%s,%s,%s,%s::vector)", page_size=10)
-        return redirect(f"/account/spaces/{sid}/", 303)
+        return redirect(f"/account/spaces/{sid}/data" if request.form.get("center") else f"/account/spaces/{sid}/", 303)
 
     @bp.post("/<int:sid>/docs/<int:doc>/delete")
     def remove(sid, doc):
@@ -168,7 +222,7 @@ def routes(database, cache, vector):
             cur.execute("DELETE FROM space_docs WHERE id=%s AND space_id=%s", (doc, sid))
             if not cur.rowcount:
                 abort(404)
-        return redirect(f"/account/spaces/{sid}/", 303)
+        return redirect(f"/account/spaces/{sid}/data" if request.form.get("center") else f"/account/spaces/{sid}/", 303)
 
     @bp.post("/<int:sid>/send")
     def send(sid):
@@ -179,17 +233,11 @@ def routes(database, cache, vector):
             abort(400, "请检查问题长度和资料来源。")
         with database() as cur:
             owned(cur, sid)
-            cur.execute("SELECT username FROM portal_users WHERE username=%s FOR UPDATE", (g.user,))
+            reserve(cur, 1)
             if cid is not None:
                 cur.execute("SELECT id FROM conversations WHERE space_id=%s AND id=%s", (sid, cid))
                 if not cur.fetchone():
                     abort(404)
-            cur.execute("""SELECT count(*),count(*) FILTER(WHERE status IN ('queued','running'))
-                           FROM turns JOIN conversations c ON c.id=chat_id JOIN spaces s ON s.id=c.space_id
-                           WHERE owner=%s AND created>now()-interval '24 hours'""", (g.user,))
-            count, active = cur.fetchone()
-            if active or count >= 100:
-                abort(429, "每个账号同时处理一个问题，24 小时内最多 100 次。")
             if cid is None:
                 aid, version = None, None
                 if request.form.get("agent"):

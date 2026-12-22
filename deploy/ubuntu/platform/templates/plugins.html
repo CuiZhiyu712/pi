@@ -1,0 +1,31 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>工具注册与审批 · {{space[1]}}</title>
+{% from 'ui.html' import icon %}{% include 'navigation.html' %}
+{% set base='/account/spaces/' ~ space[0] ~ '/' %}
+<main><header><div class="row">{{icon('panel')}} 工具注册与审批 <i>/</i> <b>{{space[1]}}</b></div>
+<a class="soft" href="{{base}}models">模型与工具</a></header>
+<section class="contentpage hub">
+<div class="title"><div><h1>内置工程工具</h1><p>仅管理员可用。注册后逐次申请和审批，每次批准只发送一次只读请求。停用会撤销待审批请求。</p></div></div>
+<section class="panel"><h2>工具目录</h2>
+<p>通过本机工程服务查询共享工程。记录仅保存数量或连接状态，不保存响应正文。<a href="{{base}}tools/settings">管理工程 MCP 服务</a></p>
+{% for key,tool in tools.items() %}
+<div class="entry"><span class="tile">{{icon('grid')}}</span><div><b>{{tool[0]}}</b> · {{tool[2]}}<small>GET /api/{{tool[1]}}</small></div>
+<form class="row" action="{{base}}plugins/{{key}}" method="post">
+{% if key in enabled %}<button name="action" value="disable" class="ghost">停用</button><button name="action" value="request">申请调用</button>
+{% else %}<button class="soft" name="action" value="enable">注册工具</button>{% endif %}
+</form></div>{% endfor %}</section>
+<section class="panel" id="requests"><div class="row"><h2>审批与调用记录</h2><a href="{{base}}plugins#requests">刷新</a></div>
+<small>待审批优先，显示最近 30 条。结果未知时，系统不会自动重试。</small>
+{% for id,key,status,actor,reviewer,created,result,ms,late in calls %}
+<div class="entry">
+<div><b>#{{id}} · {{tools[key][0] if key in tools else '已下架工具'}}</b>
+<small>{{created.strftime('%Y-%m-%d %H:%M:%S')}} · {{actor}} 申请{% if reviewer %} · {{reviewer}} 审批{% endif %}</small>
+{% if result %}<small>{{result}}{% if ms is not none %} · {{ms}} ms{% endif %}</small>{% endif %}</div>
+<span class="badge {{status}}">{{'结果未知' if status=='running' and late else {'waiting':'待审批','rejected':'已拒绝','running':'调用中','done':'已完成','failed':'调用失败'}[status]}}</span>
+{% if status=='waiting' and key in enabled and key in tools %}
+<form class="row" action="{{base}}plugins/{{key}}" method="post">
+<input type="hidden" name="job" value="{{id}}"><button class="ghost" name="action" value="reject">拒绝</button>
+<button name="action" value="approve">批准并调用一次</button></form>
+{% endif %}</div>
+{% else %}<p>暂无调用记录。注册工具后可提交首个请求。</p>{% endfor %}
+</section></section></main></html>
