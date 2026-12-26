@@ -3,6 +3,7 @@
 {% from 'ui.html' import icon %}
 {% include 'navigation.html' %}
 <link rel="stylesheet" href="/account/assets/datasets.css">
+<script src="/account/assets/drop.js" defer></script>
 {% set base='/account/spaces/' ~ space[0] ~ '/' %}
 {% set path=base ~ 'datasets/' ~ did %}
 <main><header><div class="row">{{icon('data')}}数据中心 <i>/</i> <b>{{space[1]}}</b></div><a href="{{base}}data" class="soft">{{icon('folder')}}文件管理</a></header>
@@ -13,7 +14,8 @@
 <h2>导入数据</h2>
 <label>数据集名称<input required name="name" maxlength="48" placeholder="同名导入将新增版本"></label>
 <label>数据来源<select name="source" id="source"><option value="">本地文件</option>{% for name,config in sources.items() %}<option value="{{name}}">{{config.driver}} · {{name}}</option>{% endfor %}</select></label>
-<label class="drop" id="file">{{icon('upload')}}选择 CSV、XLSX 或 JSON<input type="file" name="file" accept=".csv,.xlsx,.json" required></label>
+<label class="drop" id="file">{{icon('upload')}}选择或拖入 CSV、XLSX 或 JSON<input type="file" name="file" accept=".csv,.xlsx,.json" required></label>
+<small>Word、Markdown、PDF 和 TXT 请在<a href="{{base}}data">私人资料库</a>上传。</small>
 <p>上限 4 MB、2000 行、40 列。CSV 请使用 UTF-8，Excel 仅读取第一张表，JSON 使用对象数组。新版本需要单独授权。</p>
 <div class="row"><button type="button" data-close class="ghost">取消</button><button>确认导入</button></div></form></dialog>
 {% if not data %}<section class="panel blank">{{icon('data')}}<h2>创建第一个数据集</h2><p>导入后可以按列筛选、预览数据，并将选定行发送给智能体或工作流。</p><button data-open="importer">选择数据源</button></section>

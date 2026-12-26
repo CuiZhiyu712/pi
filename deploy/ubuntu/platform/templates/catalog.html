@@ -4,6 +4,11 @@
 <section class="contentpage hub"><div class="title"><div><h1>数据中心</h1><p>共 {{versions|length}} 个数据版本 · 供智能体、工作流和 ML 实验使用</p></div>
 <div class="row"><form method="post" action="{{base}}datasets/standard"><button class="soft">添加售后基准集 · 6 条合成样本</button></form>
 <a class="primary" href="{{base}}datasets#importer">{{icon('upload')}}导入数据</a></div></div>
+<script src="/account/assets/drop.js" defer></script>
+<form id="doc-import" class="panel" method="post" action="/account/spaces/{{space[0]}}/docs" enctype="multipart/form-data">
+{% from 'folders.html' import picker %}{{picker(libraries,none)}}
+<input type="hidden" name="center" value="1"><label>上传到私人资料库 · 拖入 Word、Markdown、PDF 或 TXT（单份 4 MB）<input name="file" type="file" required accept=".docx,.md,.markdown,.pdf,.txt"></label>
+<button type="submit">上传文档</button><small>文档供问答检索使用。要批量运行或评测，请用「导入数据」上传表格。</small></form>
 <div class="columns">{% for id,name,v,n,fields,grants,links,runs in versions %}
 <section class="panel"><div class="row"><span class="tile data">{{icon('data')}}</span><h2><a class="catalog-link" href="{{base}}datasets/{{id}}">{{name}}</a></h2><span class="badge done">v{{v}}</span></div>
 <p>D{{id}}　{{n}} 行 · {{fields|length}} 列　{{grants}} 个智能体版本获授权</p>

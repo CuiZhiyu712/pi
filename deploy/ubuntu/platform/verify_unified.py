@@ -52,12 +52,36 @@ def guide(page,title):
 def check(browser):
     member,admin = [login(browser,name) for name in names]
     space,root = member.url,admin.url
+    sid=int(space.rstrip("/").split("/")[-1])
+    sql(f"INSERT INTO conversations(space_id,title) VALUES ({sid},'Order review'),({sid},'Invoice');")
+    member.reload()
+    member.wait_for_selector("#chat-history[open]")
+    assert not member.locator(".rail .recent").count()
+    member.fill("#history-search","invoice")
+    assert member.locator(".history-items a:visible").count()==1
+    member.click(".history-items a:visible")
+    member.wait_for_selector(".history-items a[aria-current]")
+    capture(member,"private-history")
+    member.click("#close-history")
+    member.reload()
+    member.wait_for_selector("#open-history")
+    assert not member.is_visible("#chat-history")
+    member.click("#open-history")
+    member.set_viewport_size(dict(width=390,height=844))
+    member.click("#open-history")
+    member.wait_for_selector("#chat-history:modal")
+    member.keyboard.press("Escape")
+    member.wait_for_selector("#chat-history",state="hidden")
+    member.set_viewport_size(dict(width=1440,height=900))
+    member.wait_for_selector("#chat-history[open]")
+    print("History search, selection, saved collapse and mobile drawer OK")
     guide(member,"私人工作台")
     for path,title in (("overview","空间概览"),("runs","运行中心"),("agents","智能体管理"),
                        ("flows","工作流中心"),("catalog","数据中心"),("datasets","结构化数据集"),
                        ("data","私人资料库"),("evaluations","评测中心"),("classification","ML 分类评测"),
                        ("applications","应用发布"),("models","模型与工具"),("shares","资源共享")):
         assert member.goto(space+path).status==200
+        assert not member.locator("#chat-history").count()
         guide(member,title)
     member.goto(host+"/account/")
     guide(member,"共享知识库")
@@ -73,10 +97,19 @@ def check(browser):
     assert admin.goto(root+"exchange").status==200
     admin.on("pageerror",lambda err:print("Script error",str(err)[:150]))
     admin.on("response",lambda r:print(r.status,r.url.split('?')[0]) if r.status>=400 or "/engineering" in r.url else None)
+    before_style=[]
+    def inspect_loading(route):
+        before_style.append(admin.locator("#engine").is_hidden())
+        route.continue_()
+    admin.route("**/assets/engineering.css",inspect_loading)
     assert admin.goto(root+"tools/ml-data").status==200
     frame = admin.frame_locator("#engine")
     print(admin.evaluate("document.querySelector('#engine').contentDocument?.title"),frame.locator("#ml-title").count())
     frame.locator("#ml-title").wait_for(timeout=15000)
+    assert before_style==[True]
+    admin.unroute("**/assets/engineering.css",inspect_loading)
+    assert admin.is_visible("#engine")
+    print("Engineering iframe hidden until stylesheet loaded OK")
     for value,title in admin.locator("#tool option").evaluate_all("items=>items.map(x=>[x.value,x.textContent])"):
         if value!=admin.input_value("#tool"):
             admin.select_option("#tool",value)
@@ -161,6 +194,8 @@ def check(browser):
     assert admin.goto(root+"tools/conversation").status==200
     admin.frame_locator("#engine").locator("body").wait_for()
     assert member.goto(space+"agents").status==200
+    member.click("a[href$='/agents/new']")
+    member.wait_for_load_state()
     member.select_option(".preset","review")
     member.click(".save")
     member.wait_for_function("document.querySelector('output').textContent.length>0")

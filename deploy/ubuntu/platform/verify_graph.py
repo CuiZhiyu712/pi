@@ -1,7 +1,7 @@
 """Exercise branching, fan-in, approvals and bounded retries without API requests."""
 from contextlib import contextmanager
 from copy import deepcopy
-from threading import Barrier
+from threading import Barrier, Event
 from unittest import TestCase, main
 
 from flows import process_flow
@@ -23,7 +23,7 @@ class Job:
         if "SELECT r.id" in sql:
             self.row = (1, 5, self.steps, "Demo", deepcopy(self.results), None)
         elif "SELECT v.instruction" in sql:
-            self.row = (params[1],{})
+            self.row = (str(params[1]),{},"owner")
         elif "SET status=%s" in sql:
             self.state, self.waiting, result, self.error, _ = params
             self.results = deepcopy(result.adapted)
@@ -33,12 +33,52 @@ class Job:
 
 
 class GraphTest(TestCase):
+    def test_ready_branch_does_not_wait_for_slow_sibling(self):
+        job = Job([{}, {"parents":[]}, {"parents":[0]}, {"parents":[1,2]}])
+        advanced = Event()
+
+        def answer(question, docs, index, **kwargs):
+            if index == "1":
+                self.assertTrue(advanced.wait(3))
+            if index == "2":
+                advanced.set()
+            return index
+
+        process_flow(job.db, None, answer)
+        self.assertEqual(job.state, "done")
+        self.assertTrue(advanced.is_set())
+
+    def test_parallel_failure_drains_siblings(self):
+        job = Job([{}, {"parents":[]}, {"parents":[0,1]}])
+        both = Barrier(2, timeout=3)
+
+        def answer(question, docs, index, **kwargs):
+            both.wait()
+            if index == "0":
+                raise ValueError()
+            return "keep this"
+
+        process_flow(job.db, None, answer)
+        self.assertEqual(job.state, "failed")
+        self.assertEqual(job.results[1]["answer"], "keep this")
+        self.assertEqual(job.results[2]["state"], "pending")
+
+    def test_merge_retains_all_contributors(self):
+        job = Job([{}, {"parents":[]}, {"parents":[]}, {"parents":[0,1,2],"kind":"merge"}])
+        replies = ["a"*6500, "b"*6500, "brief conclusion"]
+        process_flow(job.db, None, lambda q, docs, index, **kwargs: replies[int(index)])
+        merged = job.results[-1]["answer"]
+        self.assertEqual(len(merged), 6000)
+        self.assertIn("a"*2900, merged)
+        self.assertIn("b"*2900, merged)
+        self.assertTrue(merged.endswith("brief conclusion"))
+
     def test_mapping_and_merge(self):
         job = Job([{}, {"mapping":"{{input}} / {{1}}", "kind":"merge"}])
         calls = []
 
         def generate(question, docs, index, **metrics):
-            calls.append(index)
+            calls.append(int(index))
             return "alpha"
 
         process_flow(job.db, None, generate)
@@ -67,6 +107,7 @@ class GraphTest(TestCase):
 
         def generate(question, docs, index, **metrics):
             metrics["calls"].append({"total_tokens":10})
+            index=int(index)
             calls.append(index)
             if index < 2:
                 barrier.wait()
@@ -98,6 +139,35 @@ class GraphTest(TestCase):
         process_flow(job.db, None, lambda *args,**kwargs: 1/0)
         self.assertEqual(job.state,"failed")
         self.assertEqual(job.results[1]["state"],"pending")
+
+    def test_supervisor(self):
+        job=Job([{"kind":"supervisor"},{"parents":[0]},{"parents":[0]},{"parents":[1,2]}])
+        def answer(question,docs,index,**kwargs):
+            index=int(index.splitlines()[0])
+            if index==0:
+                return '{"2":"research","3":"review"}'
+            if index==1:
+                self.assertIn("research",question)
+                self.assertNotIn("review",question)
+            if index==3:
+                self.assertIn("first",question)
+                self.assertIn("second",question)
+            return {1:"first",2:"second",3:"combined"}[index]
+        process_flow(job.db,None,answer)
+        self.assertEqual(job.results[-1]["answer"],"combined")
+        with self.assertRaises(ValueError):
+            Job([{"kind":"supervisor"}])
+
+    def test_stop_and_skip(self):
+        job=Job([{"repeat":3,"stop":"pass"},{"failure":"skip"},{"parents":[0],"op":"starts","term":"pass"}])
+        def answer(question,docs,index,**kwargs):
+            if index=="1":
+                raise LookupError()
+            return "PASS"
+        process_flow(job.db,None,answer)
+        self.assertTrue(job.results[0]["early"])
+        self.assertEqual(job.results[0]["drafts"],[])
+        self.assertEqual([r["state"] for r in job.results],["done","skipped","done"])
 
     def test_original_chain(self):
         job = Job([{},{}])

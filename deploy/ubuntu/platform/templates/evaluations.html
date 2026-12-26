@@ -7,7 +7,9 @@
 <main><header><div class="row">{{icon('spark')}}评测中心 <i>/</i> <b>{{space[1]}}</b></div>
 <a href="{{base}}datasets" class="soft">{{icon('data')}}管理数据集</a></header>
 <section class="contentpage eval">
-<div class="title"><div><h1>评测中心</h1><p>按数据版本查看智能体、工作流和 ML 分类实验。</p></div>
+<div class="title"><div><h1>评测中心</h1><p>查看智能体、工作流、知识检索和分类实验。</p></div>
+<a class="soft" href="{{base}}evaluations/rag{% if did %}?dataset={{did}}{% endif %}">RAG 检索评测</a>
+<a class="soft" href="{{base}}runs/metrics">工具与任务评测</a>
 <a class="soft" href="{{base}}classification">ML 分类评测</a>
 {% if versions %}<button data-open="setup">{{icon('plus')}}新建评测</button>{% endif %}</div>
 {% if versions %}

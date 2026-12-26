@@ -3,6 +3,25 @@
 {% from "ui.html" import icon,logo %}
 {% include "navigation.html" %}
 {% set base='/account/spaces/' ~ space[0] ~ '/' if space else '/account/spaces/' %}
+{% if space and not error %}
+<link rel="stylesheet" href="/account/assets/chat-history.css">
+<dialog id="chat-history" aria-label="历史对话">
+<div class="history-heading"><strong>历史对话</strong><small>{{chats|length}}</small>
+<button class="ghost" type="button" id="close-history" aria-label="收起历史对话" title="收起历史对话">{{icon('panel')}}</button></div>
+<a class="primary" href="{{base}}">{{icon('plus')}}新对话</a>
+<input type="search" aria-label="搜索历史对话" placeholder="搜索标题或智能体" id="history-search" {% if not chats %}hidden{% endif %}>
+<nav class="history-items scrollbar-hover" aria-label="当前空间的会话">
+{% for id,title,agent,version,mode in chats %}
+<a href="{{base}}{{id}}/#latest" {% if cid==id %}aria-current="page"{% endif %} title="{{title}}">
+{{icon('chat')}}<span>{{title}}<small>{{agent ~ ' · v' ~ version if agent else '默认助手'}}</small></span></a>
+{% else %}<p id="no-history">发送第一条消息后，对话会保存在这里。</p>{% endfor %}
+<p id="history-empty" hidden>没有匹配的对话</p>
+</nav></dialog>
+<script src="/account/assets/chat-history.js" defer></script>
+<link rel="stylesheet" href="/account/assets/live-chat.css">
+<script src="/account/assets/live-chat.js" defer></script>
+<script src="/account/assets/drop.js" defer></script>
+{% endif %}
 <main class="chatpage">
 {% if error %}<section class="panel onboarding"><h2>{{error}}</h2><a href="/account/spaces/">返回工作台</a></section>
 {% elif not space %}<section class="panel onboarding">{{logo()}}<h1>创建你的第一个空间</h1><p>每个空间有独立的智能体、工作流和私人资料。</p>
@@ -10,31 +29,33 @@
 <label>默认助手指令<textarea name="instruction" rows="4" maxlength="2000" required>你是我的个人助理，请用中文回答，注明不确定的信息。</textarea></label>
 <button>创建空间 {{icon('arrow')}}</button></form></section>
 {% else %}
-<header><div class="row">{{icon('chat')}}私人工作台 <i>/</i> <b>{{space[1]}}</b></div>
-<div class="row"><button class="ghost" data-open="settings">{{icon('pen')}}默认助手设置</button><a class="soft" href="{{base}}catalog">{{icon('data')}}数据中心</a></div></header>
-<section class="chatwrap {{'empty' if not turns}}">
+<header><div class="row"><button id="open-history" class="ghost" aria-controls="chat-history" aria-expanded="false">{{icon('panel')}}历史</button>私人工作台 <i>/</i> <b>{{space[1]}}</b></div>
+<div class="row"><button class="ghost" data-open="settings">{{icon('pen')}}默认助手设置</button><button class="ghost" data-open="memory">长期记忆</button><a class="soft" href="{{base}}catalog">{{icon('data')}}数据中心</a></div></header>
+<section class="chatwrap {{'empty' if not turns}}" data-space-url="{{base}}">
 {% if not turns %}
 <div class="welcome">{{logo()}}<h1>今天想完成什么？</h1><p>选择智能体，结合你的资料开始工作。</p></div>
-{% else %}<div class="messages"><div class="panel row"><strong>{{selected[2] or '默认助手'}}{% if selected[3] %} · v{{selected[3]}}{% endif %}</strong><a href="{{base}}">切换智能体</a></div>
-{% for question,status,answer,sources in turns %}
+{% endif %}
+<div class="messages" {% if not turns %}hidden{% endif %}><div class="panel row"><strong>{{selected[2] if selected and selected[2] else '默认助手'}}{% if selected and selected[3] %} · v{{selected[3]}}{% endif %}</strong><a href="{{base}}">切换智能体</a></div>
+{% for question,status,answer,sources,job,trace in turns %}
 <article class="bubble">{{question}}</article>
-<article class="answer">{{answer or '正在准备回答…'}}{% if sources %}<small>参考资料　{{sources|join(' · ')}}</small>{% endif %}</article>
-{% endfor %}<div id="latest"></div></div>{% endif %}
-{% if turns and turns[-1][1] in ('queued','running') %}
-<script>setTimeout(()=>location.reload(),2500)</script>
-{% else %}
+<article class="answer" {% if status in ('queued','running') %}data-follow="{{job}}"{% endif %}>{{answer or '正在准备回答…'}}{% if sources %}<small>参考资料　{{sources|join(' · ')}}</small>{% endif %}</article>
+<details class="turn-trace" data-job="{{job}}" {{'hidden' if not trace}}><summary>执行详情</summary>
+{% for item in trace %}<p>{{item.stage}}{% if item.ms is defined %} · {{item.ms}} ms{% endif %}{% if item.total_tokens is defined %} · {{item.total_tokens}} Tokens{% endif %}{% if item.sources %} · {{item.sources|join('、')}}{% endif %}</p>{% endfor %}
+</details>
+{% endfor %}<div id="latest"></div></div>
 {% set agent = agents|selectattr(0,'equalto',chosen)|first %}
 {% set initial = selected[4] if selected else agent[3] if agent else 'chat' %}
 <footer><form id="composer" method="post" action="{{base}}send">
 {% if cid %}<input type="hidden" name="chat" value="{{cid}}">{% else %}<input type="hidden" name="version" value="{{agent[4] if agent else ''}}">{% endif %}
-<textarea name="question" rows="3" maxlength="4000" required placeholder="描述你的任务，或输入想了解的问题…"></textarea>
+<textarea name="question" rows="3" maxlength="4000" required placeholder="输入问题，或拖入 Word、Markdown、PDF、TXT…"></textarea>
 <div class="row">
+<button type="button" class="ghost" id="attach" title="上传到私人资料库" aria-label="上传到私人资料库">{{icon('upload')}}</button>
 {% if not cid %}<label class="chip">{{icon('bot')}}<select name="agent" id="agent" aria-label="选择智能体"><option value="" data-mode="chat" data-version="">默认助手</option>
-{% for id,name,instruction,mode,version in agents %}<option value="{{id}}" data-mode="{{mode}}" data-version="{{version}}" {% if chosen==id %}selected{% endif %}>{{name}} · v{{version}}</option>{% endfor %}</select></label>{% endif %}
-<label class="chip">{{icon('book')}}<select name="mode" aria-label="资料来源">{% for key,label in [('chat','普通对话'),('private','私人资料'),('shared','共享知识库')] %}<option value="{{key}}" {% if initial==key %}selected{% endif %}>{{label}}</option>{% endfor %}</select></label>
+{% for id,name,instruction,mode,version in agents %}<option value="{{id}}" data-bound="{{1 if (id,version) in bindings else 0}}" data-mode="{{mode}}" data-version="{{version}}" {% if chosen==id %}selected{% endif %}>{{name}} · v{{version}}</option>{% endfor %}</select></label>{% endif %}
+<label class="chip">{{icon('book')}}<select data-bound="{{1 if bound else 0}}" name="mode" aria-label="资料来源">{% for key,label in [('chat','普通对话'),('private','私人资料'),('shared','共享知识库')] %}<option value="{{key}}" {% if initial==key %}selected{% endif %}>{{label}}</option>{% endfor %}</select></label>
 <button class="send" aria-label="发送" title="发送">{{icon('send')}}<span class="sr">发送</span></button></div></form>
-<small class="privacy">DeepSeek 将收到本次指令、问题、最近四轮对话和所选资料片段</small></footer>
-{% endif %}
+<small id="chat-status" role="status"></small><small id="file-status" role="status"></small>
+<small class="privacy">Enter 发送 · Shift + Enter 换行 · DeepSeek 会收到指令、问题、历史及摘要、启用的记忆和检索片段</small></footer>
 {% if not turns %}<div class="shortcuts">
 {% for key,title,sub,path in [('bot','创建智能体','定制专属助手','agents'),('flow','编排工作流','串联多个智能体','flows'),('data','管理资料','上传和检索文件','data')] %}
 <a href="{{base}}{{path}}"><span class="tile {{key}}">{{icon(key)}}</span><div><b>{{title}}</b><small>{{sub}}</small></div>{{icon('arrow')}}</a>{% endfor %}
@@ -43,10 +64,14 @@
 <form class="row" method="post" action="{{ base }}"><input name="search" value="{{ query }}" maxlength="250" placeholder="搜索私人资料，无需调用 DeepSeek" required><button>检索片段</button></form>
 {% if query %}{% for hit in matches %}<article><strong>{{ hit.title }}</strong><br><small>{{ '语义与关键词' if hit.semantic else '关键词' }} · 第 {{ hit.part + 1 }} 字起</small><br>{{ hit.body }}</article>{% else %}<p>未找到相关片段。</p>{% endfor %}{% endif %}
 <p><small>仅保存提取的文本。支持 TXT、Markdown、DOCX 与文字版 PDF，单个文件 4 MB，PDF 取前 60 页，文档最多取 6 万字。</small></p>
-<form method="post" action="{{ base }}docs" enctype="multipart/form-data"><input type="file" name="file" accept=".pdf,.docx,.md,.txt" required><button>上传并建立索引</button></form>
-{% for id,title,ready,total in docs %}<form method="post" action="{{ base }}docs/{{ id }}/delete"><p>{{ title }}　<small>语义索引 {{ ready }}/{{ total }}</small>　<button>删除</button></p></form>{% endfor %}</details>
+<form id="chat-upload" method="post" action="{{ base }}docs" enctype="multipart/form-data">{% from 'folders.html' import picker %}{{picker(libraries,current)}}<input type="file" name="file" accept=".pdf,.docx,.md,.markdown,.txt" required><button>上传并建立索引</button></form>
+{% for id,title,ready,total,folder in docs %}<form method="post" action="{{ base }}docs/{{ id }}/delete"><p>{{libraries[folder]}} · {{ title }}　<small>语义索引 {{ ready }}/{{ total }}</small>　<button>删除</button></p></form>{% endfor %}</details>
 </div>
 </section>
+<dialog id="memory"><form action="{{base}}memory" method="post"><h2>空间长期记忆</h2>
+<p>在此填写空间固定偏好。前往<a href="{{base}}memories">记忆中心</a>设置自动提取和跨会话使用。评测、工作流和应用调用不使用。清空不会删除已有会话。</p>
+<textarea name="memory" aria-label="长期记忆内容" rows="6" maxlength="1500" placeholder="例如，默认用中文回答，示例代码使用 Java。">{{memory}}</textarea>
+<output></output><div class="row"><button type="button" class="ghost" data-close>取消</button><button class="ghost" value="forget">清空记忆</button><button value="save">保存记忆</button></div></form></dialog>
 <dialog id="settings"><form action="{{base}}settings" method="post"><h2>默认助手设置</h2>
 <textarea name="instruction" rows="6" maxlength="2000" required>{{space[2]}}</textarea>
 <div class="row"><button type="button" class="ghost" data-close>取消</button><button>保存指令</button></div></form></dialog>

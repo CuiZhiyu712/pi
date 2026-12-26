@@ -3,5 +3,6 @@
 {% include 'navigation.html' %}
 <main class="engineering"><header><b>工程工具</b><small>管理员共享工程 · 不随私人空间切换</small>
 <select id="tool" aria-label="工程工具">{% for key,title in tools.items() %}<option value="{{key}}" {% if key==tool %}selected{% endif %}>{{title}}</option>{% endfor %}</select></header>
-<iframe title="{{tools[tool]}}" id="engine"></iframe></main>
+<p id="engine-status" role="status">正在加载工程工具…</p>
+<iframe title="{{tools[tool]}}" id="engine" hidden></iframe></main>
 <script type="module" src="/account/assets/tools.js"></script></html>

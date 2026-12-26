@@ -1,0 +1,42 @@
+body{--history-width:clamp(218px,18vw,268px)}
+#chat-history{
+  position:fixed;inset:0 auto 0 var(--side);margin:0;border:0;border-right:1px solid var(--line);
+  width:var(--history-width);height:100dvh;max-height:none;max-width:90vw;padding:0 14px;
+  border-radius:0;box-shadow:none;background:#fafbfe;color:var(--ink);
+  transition:left var(--resize-dur) var(--resize-ease)
+}
+#chat-history[open]{display:flex;flex-direction:column;gap:12px}
+.history-heading{display:flex;align-items:center;gap:8px;min-height:var(--chrome-bar-h);border-bottom:1px solid var(--line)}
+.history-heading strong{font-size:15px}
+.history-heading small{background:var(--tint);border-radius:10px;padding:0 7px;color:var(--brand)}
+#close-history{margin-left:auto}
+#open-history{padding:6px 8px;color:var(--brand);background:var(--tint)}
+#history-search{width:100%;font-size:13px;padding:8px 10px}
+.history-items{min-height:0;overflow:auto;overscroll-behavior:contain;padding-bottom:16px}
+.history-items a{display:flex;align-items:flex-start;gap:10px;border-radius:10px;padding:11px 9px;color:var(--ink);margin-bottom:3px}
+.history-items span,.history-items small{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.history-items svg{margin-top:3px;flex:none;width:16px;height:16px}
+.history-items small{margin-top:3px}
+.history-items a:hover,.history-items a[aria-current]{background:var(--tint);color:var(--brand)}
+.history-items a[aria-current]{font-weight:600}
+.history-items p{font-size:13px;padding:12px 6px;line-height:1.8}
+.night #chat-history,.night .chatpage .shortcuts a{background:#1c2333}
+.night .chatpage{background:#131925}
+.night #chat-history .primary{background:#5e4cca}
+@media(min-width:1001px){
+  #chat-history[open]~.chatpage{margin-left:calc(var(--side) + var(--history-width))}
+  .folded #chat-history{left:0}
+  .folded #chat-history[open]~.chatpage{margin-left:var(--history-width)}
+  .folded #chat-history[open]~.chatpage header{padding-left:20px}
+  .folded .history-heading{padding-left:42px}
+  #chat-history[open]~main #open-history{display:none}
+}
+@media(max-width:1000px){
+  #chat-history{left:0;width:min(310px,88vw)}
+  body:has(#chat-history[open]){overflow:hidden}
+}
+@media(min-width:1001px) and (max-width:1210px){
+  #chat-history[open]~main .shortcuts{grid-template-columns:1fr}
+  #chat-history[open]~main header{padding-inline:16px}
+  #chat-history[open]~main header b{max-width:140px}
+}

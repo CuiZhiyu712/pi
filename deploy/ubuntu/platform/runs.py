@@ -1,7 +1,9 @@
 """Read native jobs together and serialize owner actions with the queue consumers."""
+from secrets import token_hex
 from flask import abort, redirect, render_template, request
 from psycopg2.extras import Json
 from redis.exceptions import RedisError
+from actions import TOOLS
 from flows import reserve
 from unified import audit, navigation
 
@@ -13,6 +15,16 @@ PAGE = 20
 
 
 def register_runs(bp, owned, database, cache):
+    @bp.get("/<int:sid>/runs/metrics")
+    def run_metrics(sid):
+        days = request.args.get("days", "7")
+        if days not in ("1", "7", "30"):
+            abort(400, "请选择 1、7 或 30 天。")
+        with database() as cur:
+            context = navigation(cur, owned, sid)
+            report = execution_metrics(cur, sid, int(days))
+        return render_template("run_metrics.html", **context, **report, tools=TOOLS, days=int(days))
+
     @bp.get("/<int:sid>/runs")
     def runs(sid):
         kind = request.args.get("kind", "")
@@ -57,6 +69,44 @@ def register_runs(bp, owned, database, cache):
                 # The worker also polls PostgreSQL. The enqueue has already committed.
                 pass
         return redirect(f"/account/spaces/{sid}/runs#{kind}-{result}", 303)
+
+
+def execution_metrics(cur, sid, days):
+    """Count terminal attempts, keeping tool outcomes independent of answer generation."""
+    cur.execute("""WITH jobs AS (
+        SELECT 'turn' AS kind,c.agent_id AS resource,c.agent_version AS version,
+               coalesce(v.name,'默认助手') AS name,
+               t.status='done' AND length(btrim(t.answer))>0
+                 AND (t.mode='chat' OR cardinality(t.sources)>0) AS complete
+        FROM turns t JOIN conversations c ON c.id=t.chat_id
+        LEFT JOIN private_agent_versions v ON (v.space_id,v.agent_id,v.version)=
+                                             (c.space_id,c.agent_id,c.agent_version)
+        WHERE c.space_id=%s AND t.created>now()-%s*interval '1 day'
+          AND t.status IN ('done','failed') AND c.debug_instruction IS NULL
+        UNION ALL
+        SELECT 'flow',w.id,r.revision,w.name,
+               r.status='done' AND r.outputs @> '[{"state":"done"}]'
+                 AND NOT EXISTS (SELECT FROM jsonb_array_elements(r.outputs) o WHERE o ? 'error')
+        FROM workflow_runs r JOIN workflows w ON w.id=r.workflow_id
+        WHERE w.space_id=%s AND r.created>now()-%s*interval '1 day'
+          AND r.status IN ('done','failed') AND NOT (r.steps->0 ? 'debug'))
+        SELECT kind,resource,version,name,count(*) FILTER(WHERE complete),count(*)
+        FROM jobs GROUP BY kind,resource,version,name ORDER BY kind,name,resource,version DESC""",
+        (sid, days, sid, days))
+    tasks = cur.fetchall()
+    cur.execute("""SELECT entry->>'tool',count(*) FILTER(WHERE entry->>'outcome'='returned'),
+                   count(*) FILTER(WHERE entry->>'outcome'='empty'),count(*),
+                   percentile_disc(0.95) WITHIN GROUP (ORDER BY (entry->>'ms')::bigint)
+                   FROM turns t JOIN conversations c ON c.id=t.chat_id
+                   CROSS JOIN LATERAL jsonb_array_elements(t.trace) entry
+                   WHERE c.space_id=%s AND t.created>now()-%s*interval '1 day'
+                     AND c.debug_instruction IS NULL AND entry ? 'tool'
+                     AND entry->>'outcome' IN ('returned','empty','failed')
+                   GROUP BY 1 ORDER BY 4 DESC,1""", (sid, days))
+    calls = cur.fetchall()
+    return dict(tasks=tasks, calls=calls, completed=sum(row[4] for row in tasks),
+                attempts=sum(row[5] for row in tasks), succeeded=sum(row[1]+row[2] for row in calls),
+                invoked=sum(row[3] for row in calls))
 
 
 def describe(item):
@@ -129,8 +179,11 @@ def control(cur, sid, kind, job, action, revision, confirmed):
 
 def retry(cur, sid, kind, job, outputs):
     if kind == "turn":
-        cur.execute("""INSERT INTO turns(chat_id,question,mode,dataset_id,row_number)
-                       SELECT chat_id,question,mode,dataset_id,row_number FROM turns WHERE id=%s RETURNING id""", (job,))
+        # Keep private chat features on retries without reusing cached partial text.
+        cur.execute("""INSERT INTO turns(chat_id,question,mode,dataset_id,row_number,stream_key)
+                       SELECT chat_id,question,mode,dataset_id,row_number,
+                              CASE WHEN stream_key IS NOT NULL THEN %s END
+                       FROM turns WHERE id=%s RETURNING id""", (token_hex(16),job))
     else:
         # Copy outputs for scheduling, but keep previous model usage on the original execution.
         checkpoint = []

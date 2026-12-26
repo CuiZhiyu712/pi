@@ -15,11 +15,11 @@ grep -q "dbname=\"$db\"" "$scratch/gateway.py"
 sudo chown -R root:root "$scratch"
 sudo chmod 755 "$scratch"
 for pass in 1 2; do
- for module in spaces flows datasets evaluations unified runs studio experiments models plugins applications; do
+ for module in spaces flows datasets evaluations unified runs studio experiments models plugins applications memory rag_eval; do
     sudo -u postgres psql -q -v ON_ERROR_STOP=1 "$db" -c 'SET ROLE personal_agent; SET client_min_messages=warning' -f - < "$module.sql"
  done
 done
 cd "$scratch"
-for suite in verify_graph verify_judge verify_runs verify_experiments verify_plugins verify_applications verify_retrieval; do
+for suite in verify_graph verify_judge verify_runs verify_experiments verify_plugins verify_applications verify_retrieval verify_stream verify_libraries verify_actions; do
   sudo -u agent-portal -g agent-search env CREDENTIALS_DIRECTORY=/run/credentials/agent-portal.service python3 "$suite.py"
 done

@@ -1,0 +1,13 @@
+.turn-trace{padding:10px 14px;margin-bottom:16px;background:var(--tint);border-radius:12px;font-size:13px;overflow-wrap:anywhere}
+.turn-trace summary{cursor:pointer;color:var(--brand)}
+#composer .row{flex-wrap:wrap;gap:6px}
+#composer #attach{padding:7px}
+#composer .send:disabled{opacity:.5;cursor:wait}
+#chat-status,#file-status{text-align:center;overflow-wrap:anywhere;color:var(--brand);margin-top:5px}
+#chat-status:empty,#file-status:empty{display:none}
+#memory textarea{margin-top:14px}
+.chatwrap:not(.empty) footer{z-index:2}
+.chatwrap:not(.empty) .quick{margin-top:10px}
+.night #composer,.night .quick details[open]{background:#1c2333}
+.night .chatwrap:not(.empty) footer{background:#131925}
+@media(max-width:480px){#composer .chip select{max-width:93px}#composer .row{gap:3px}#composer #attach{padding:4px}}

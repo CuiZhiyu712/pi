@@ -9,7 +9,7 @@ for (const button of document.querySelectorAll('[data-close]')) {
   button.onclick = () => button.closest('dialog').close();
 }
 for (const form of document.querySelectorAll('[data-confirm]')) {
-  form.onsubmit = () => confirm('确认删除文档及索引？此操作无法撤销。');
+  form.onsubmit = () => confirm(form.dataset.confirm || '确认删除文档及索引？此操作无法撤销。');
 }
 const picker = one('#agent');
 if (picker) {

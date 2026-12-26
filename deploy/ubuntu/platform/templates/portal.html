@@ -11,18 +11,35 @@
 {% if error %}<p role="alert">{{ error }}</p>{% endif %}<button>登录</button></form></section>
 {% else %}
 <header><div class="row">{{icon('book')}} 账户与共享知识库</div><strong>{{ g.user }} · {{ '管理员' if g.admin else '成员' if g.member else '只读用户' }}</strong></header><div class="contentpage">
+{% from 'folders.html' import tabs,picker,splitting %}
 <section class="panel"><h2>共享知识库</h2>
+{{tabs(libraries,current,'/account/','/account/folders' if g.admin else false,true)}}
+{% if g.admin and current %}
+<details open><summary>访问权限 · {{libraries[current]}}</summary>
+<p>管理员可管理全部共享库。授权后用户可以查看正文和检索，撤销不清除已生成的回答。</p>
+{% for name,role,enabled in accounts if role!='admin' %}
+<form class="row" method="post" action="/account/folders">
+<input type="hidden" name="username" value="{{name}}"><input type="hidden" name="folder" value="{{current}}">
+<span>{{name}} {{'（停用）' if not enabled}}</span>
+{% if name in readers.get(current,[]) %}<button class="soft" name="action" value="revoke">撤销访问</button>{% else %}<button name="action" value="grant">允许访问</button>{% endif %}
+</form>{% else %}<small>暂无普通用户，可在下方用户与权限中创建。</small>{% endfor %}</details>
+{% endif %}
 <form method="post" class="row"><input name="q" value="{{ query }}" placeholder="输入关键词或用自然语言提问" maxlength="250"><button>搜索</button></form>
-{% for id,title,body in docs %}
+{% for id,title,body,folder in docs %}
 {% if query %}<small>{{ '语义与关键词' if hits[id].semantic else '关键词' }} · 第 {{ hits[id].part + 1 }} 字起</small><p>{{ hits[id].body }}</p>{% endif %}
-<details><summary>{{ title }}</summary><article>{{ body }}</article>
-{% if g.admin %}<form method="post" action="/account/docs" data-confirm><button name="remove" value="{{ id }}">删除文档</button></form>{% endif %}
+<small>{{libraries[folder]}}</small><details><summary>{{ title }}</summary><article>{{ body }}</article>
+{% if g.admin %}<form method="post" action="/account/docs" class="row" data-confirm="确认变更文档的可见范围？移入公共库后所有登录用户都可阅读。">
+{{picker(libraries,folder)}}<button class="soft" name="move" value="{{id}}">移动</button></form>
+<form method="post" action="/account/docs" data-confirm><button name="remove" value="{{ id }}">删除文档</button></form>{% endif %}
 </details>{% else %}<p>{{ '未找到相关片段' if query else '暂无文档' }}</p>{% endfor %}
-{% if g.admin %}<details><summary>发布文档</summary><small>所有已登录用户均可阅读，请勿发布私密数据。</small>
-<form method="post" action="/account/docs"><input name="title" placeholder="标题" required maxlength="100">
+{% if g.admin %}<details><summary>发布文档</summary><p>公共库对所有登录用户开放。受限资料请选择已授权的共享库。</p>
+<form method="post" action="/account/docs" enctype="multipart/form-data" id="doc-import">
+{{splitting()}}{{picker(libraries,current,true)}}<input type="file" name="file" required accept=".pdf,.docx,.txt,.md,.markdown"><button>上传共享文档</button></form>
+<script src="/account/assets/drop.js" defer></script>
+<form method="post" action="/account/docs">{{splitting()}}{{picker(libraries,current,true)}}<input name="title" placeholder="标题" required maxlength="100">
 <textarea name="body" rows="6" required maxlength="12000" placeholder="粘贴正文"></textarea><button>发布</button></form></details>{% endif %}</section>
 {% if g.admin %}<section class="panel"><h2>知识库问答</h2>
-<small>提问会把问题和最多三篇匹配文档的摘录发送给 DeepSeek，产生 API 费用。刷新页面可查看结果。</small>
+<small>提问会把问题和全部可访问共享库中最多三个匹配片段的摘录发送给 DeepSeek，产生 API 费用。刷新页面可查看结果。</small>
 <form method="post" action="/account/ask" class="row"><input name="question" required maxlength="500" placeholder="根据共享文档提问"><button>提问</button></form>
 {% for question,status,answer,sources in questions %}<details open><summary>{{ question }}</summary>
 <article>{{ answer or '处理中，请稍后刷新' }}</article><small>{{ (sources or [])|join(' · ') }}</small></details>{% endfor %}

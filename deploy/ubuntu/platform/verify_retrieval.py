@@ -30,7 +30,7 @@ def db():
 
 
 with db() as cur:
-    cur.execute("""CREATE TEMP TABLE portal_docs(id bigint PRIMARY KEY,title text,body text);
+    cur.execute("""CREATE TEMP TABLE portal_docs(id bigint PRIMARY KEY,title text,body text,folder bigint);
                    CREATE TEMP TABLE portal_chunks(doc_id bigint,part int,body text,
                        embedding vector(2048),semantic vector(512),PRIMARY KEY(doc_id,part));
                    CREATE TEMP TABLE space_docs(id bigint PRIMARY KEY,title text,space_id bigint);

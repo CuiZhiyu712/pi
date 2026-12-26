@@ -1,0 +1,63 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RAG 检索评测 · Personal Agent</title>
+{% from 'ui.html' import icon %}
+{% include 'navigation.html' %}
+<link rel="stylesheet" href="/account/assets/evaluations.css">
+{% set base='/account/spaces/' ~ space[0] ~ '/' %}
+{% set path=base ~ 'evaluations/rag' %}
+{% set cfg=current[1] if current else {} %}
+<main><header><div class="row"><a href="{{base}}evaluations">评测中心</a><i>/</i><b>RAG 检索评测</b></div>
+<a href="{{base}}datasets" class="soft">{{icon('data')}}管理数据集</a></header>
+<section class="contentpage eval">
+<div class="title"><div><h1>知识库检索评测</h1><p>验证问题能否找回指定文档。只检索，不调用生成模型。</p></div></div>
+<section class="panel">
+<h2>准备测试数据</h2><p>在数据中心上传两列表格，第一列填写问题，第二列填写目标文档编号。多个编号用中文逗号分隔。</p>
+<details><summary>查看可用文档编号和样例（{{docs|length}} 篇）</summary>
+{% for key,doc in docs.items() %}<p><b>{{key}}</b>　{{doc[0]}} · {{'私人' if key[0]=='p' else '共享'}} / {{libraries[doc[1]]}}</p>
+{% if loop.first %}<small>示例行　关于《{{doc[0]}}》有哪些要求？　|　{{key}}</small>{% endif %}
+{% else %}<a href="{{base}}data">先上传知识库文档</a>{% endfor %}</details>
+{% if versions %}
+<form method="get" action="{{path}}" class="row">
+<label>数据集版本<select name="dataset">{% for id,name,v,n in versions %}
+<option value="{{id}}" {% if id==did %}selected{% endif %}>{{name}} · v{{v}} · {{n}} 行</option>
+{% endfor %}</select></label><button class="soft">切换数据集</button></form>
+{% else %}<p><a class="soft" href="{{base}}datasets">上传测试数据集</a></p>{% endif %}
+</section>
+{% if fields|length>1 and docs %}
+<section class="panel"><h2>配置实验</h2>
+<form method="post" action="{{path}}">
+<input type="hidden" name="dataset" value="{{did}}">
+<div class="pair">{% for key,title in [('question','问题列'),('reference','目标文档编号列')] %}
+<label>{{title}}<select name="{{key}}">{% for field in fields %}
+<option value="{{loop.index0}}" {% if loop.index0==cfg.get(key,1 if key=='reference' else 0) %}selected{% endif %}>{{field}}</option>
+{% endfor %}</select></label>{% endfor %}</div>
+<label>检索范围（按住 Ctrl 或 Command 多选）<select name="library" multiple required size="4">
+{% for key,name in libraries.items() %}<option value="{{key}}" {% if key in cfg.get('libraries',['p0']) %}selected{% endif %}>{{'私人' if key[0]=='p' else '共享'}} · {{name}}</option>{% endfor %}
+</select></label>
+<div class="pair"><label>起始行<input type="number" name="start" min="1" max="{{rows|length}}" value="{{cfg.get('start',1)}}" required></label>
+<label>样本数（每次最多 20 行）<input type="number" name="count" min="1" max="20" value="{{cfg.get('count',[20,rows|length]|min)}}" required></label>
+<label>Top K<input type="number" name="k" min="1" max="10" value="{{cfg.get('k',5)}}" required></label>
+<label>最低相似度<input type="number" name="threshold" min="0" max="1" step="any" value="{{cfg.get('threshold',0)}}" required></label>
+<label>重排序<select name="reorder"><option value="on">开启</option><option value="off" {% if not cfg.get('reorder',true) %}selected{% endif %}>关闭</option></select></label></div>
+<p>同一文档只保留得分最高的片段。多库结果合并后取前 K 篇。</p><button>开始检索评测</button>
+</form></section>
+{% elif versions and fields|length<2 %}<p>请切换到至少有两列的数据集。</p>{% endif %}
+{% if current %}
+<section class="panel"><h2>历史对比 · 当前数据集版本</h2>
+<p>选择报告以恢复参数。对比时请确认行号、列和知识库内容一致，知识库内容未冻结。</p>
+{% for id,settings,score,date in history %}
+<article><div class="row"><a class="{{'primary' if id==current[0] else 'soft'}}" href="{{path}}?dataset={{did}}&report={{id}}">#{{id}} · {{date.strftime('%Y-%m-%d %H:%M')}}</a>
+<b>Recall@{{settings.k}}　{{(100*score.recall)|round(2)}}%</b>
+<span>首位命中 {{(100*score.hit1)|round(2)}}% · 找全 {{score.complete}}/{{settings.count}} · P50 {{score.p50}} ms · P95 {{score.p95}} ms</span></div>
+<p>{{fields[settings.question]}} → {{fields[settings.reference]}} · 第 {{settings.start}} 至 {{settings.start+settings.count-1}} 行 · 阈值 {{settings.threshold}} · 重排序{{'开' if settings.reorder else '关'}}</p>
+<small>{% for key in settings.libraries %}{{'私人' if key[0]=='p' else '共享'}} / {{libraries[key]}}　{% endfor %} · 仅词面命中 {{score.lexical}} 篇次</small></article>
+{% endfor %}</section>
+<section class="panel"><h2>报告 #{{current[0]}} · 样本明细</h2><p>每行按找回的目标文档比例计分，再对所有行取平均。耗时包含多库检索和排序。</p>
+{% for row in samples %}
+<article><div class="row"><span class="badge {{'done' if row.recall==1 else 'failed'}}">{{'已找全' if row.recall==1 else '漏检'}} · {{(100*row.recall)|round(2)}}%</span>
+<b>第 {{row.number}} 行　{{rows[row.number-1][cfg.question]}}</b><small>{{row.ms}} ms</small></div>
+<p>目标　{{row.expected|join('、')}}</p>
+{% for key in row.hits %}<p>{{loop.index}}. {{key}} · {{docs[key][0] if key in docs else '文档已删除或不可见'}} {% if key in row.expected %}<span class="badge done">命中</span>{% endif %}</p>
+{% else %}<p>未检索到结果</p>{% endfor %}</article>
+{% endfor %}</section>{% endif %}
+</section></main></html>

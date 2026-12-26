@@ -1,0 +1,23 @@
+{% macro splitting() %}
+<details><summary>高级分块设置</summary><label>每段字数<input type="number" name="size" value="400" min="200" max="1200" required></label>
+<label>相邻片段重叠字数<input type="number" name="overlap" value="60" min="0" max="600" required></label>
+<small>仅用于本次上传，重叠不超过每段字数的一半。</small></details>
+{% endmacro %}
+{% macro picker(libraries,current,required=false) %}
+<select name="folder" aria-label="目标知识库" required>
+{% if required and current is none %}<option value="">请选择发布范围</option>{% endif %}
+{% for id,name in libraries.items() %}<option value="{{id}}" {{'selected' if id==current}}>{{name}}</option>{% endfor %}
+</select>
+{% endmacro %}
+{% macro tabs(libraries,current,url,creator=false,shared=false) %}
+<div class="row" style="flex-wrap:wrap;margin-block:14px">
+<a class="{{'primary' if current is none else 'soft'}}" href="{{url}}">全部</a>
+{% for id,name in libraries.items() %}<a class="{{'primary' if current==id else 'soft'}}" href="{{url}}?folder={{id}}">{{name}}</a>{% endfor %}
+{% if creator %}<button class="ghost" data-open="createFolder">＋ 新建知识库</button>{% endif %}</div>
+{% if creator %}<dialog id="createFolder"><form action="{{creator}}" method="post">
+<h2>新建{{'共享' if shared else '私人'}}知识库</h2>
+<input type="hidden" name="action" value="create">
+<label>知识库名称<input required name="name" maxlength="48" placeholder="{{'规则制度' if shared else '简历资料'}}"></label>
+<p>{{'默认仅管理员可见。创建后可逐个授权给成员和只读用户。' if shared else '仅当前空间可用，创建后可以上传文档或移动已有资料。'}}</p>
+<div class="row"><button type="button" class="soft" data-close>取消</button><button>创建知识库</button></div></form></dialog>{% endif %}
+{% endmacro %}

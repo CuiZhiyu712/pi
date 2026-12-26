@@ -5,6 +5,8 @@
 {% set base='/account/spaces/' ~ space[0] ~ '/' %}
 {% set modes={'chat':'普通对话','private':'私人资料','shared':'共享知识库'} %}
 <link rel="stylesheet" href="/account/assets/graph.css">
+{% from 'deletion.html' import remove_button %}
+<script src="/account/assets/deletion.js" defer></script>
 {% set status={'queued':'排队中','running':'运行中','failed':'已中断','done':'已完成','waiting':'待审批','rejected':'已拒绝','approved':'已批准','pending':'未执行','skipped':'已跳过','paused':'已暂停','cancelled':'已取消'} %}
 <main>
 <header><div class="row">{{icon('flow')}}工作流中心 <i>/</i> <b>{{flow[1] if flow else '新建工作流'}}</b></div>
@@ -13,6 +15,7 @@
 <aside class="library">
 <h3>我的工作流</h3>
 <select aria-label="打开工作流" id="saved"><option value="{{base}}flows">新建工作流</option>{% for id,name,version,steps in flows %}<option value="{{base}}flows/{{id}}" {% if flow and id==flow[0] %}selected{% endif %}>{{name}} · v{{version}}</option>{% endfor %}</select>
+{% if flow %}{{ remove_button(base,'flows',flow[0],flow[1],flow[2]) }}{% endif %}
 <h3>智能体节点</h3>
 <small>点击添加，拖动调整顺序</small>
 {% for id,name,instruction,mode,version in agents %}
@@ -20,7 +23,12 @@
 <span class="tile bot">{{icon('bot')}}</span><span>{{name}}<small>{{modes[mode]}} · v{{version}}</small></span>{{icon('plus')}}</button>
 {% endfor %}
 <a class="soft" href="{{base}}agents">{{icon('plus')}}创建智能体</a>
-<h3>连线与分支</h3><small>点选输出圆点，再点目标节点的输入圆点。重复操作可断开。多个上游完成后合并结果，同时最多运行两个节点。</small>
+<details><summary>多智能体协作</summary><small>选择主管和两位不同的执行者。主管拆解任务，两人并行处理，再由主管汇总。</small>
+{% for role in ['主管','执行者 A','执行者 B'] %}<label>{{role}}<select class="team-member">
+{% for id,name,instruction,mode,version in agents if role!='主管' or mode=='chat' %}<option value="{{id}}/{{version}}" data-name="{{name}}" data-mode="{{mode}}">{{name}}</option>{% endfor %}
+</select></label>{% endfor %}<button type="button" id="team">生成协作画布</button></details>
+<h3>连线与分支</h3><small>点选输出圆点，再点目标节点的输入圆点。重复操作可断开。同时最多运行两个节点，空出位置即可执行已就绪的分支。遇到审批时，等待在途节点结束后暂停。</small>
+<small>合并文本节点不填模板时会为每个已完成的上游保留位置，总计最多 6000 字。</small>
 <button type="button" class="soft" id="linear">恢复顺序连线</button>
 <h3>工作流文件</h3>
 {% if flow %}<button type="button" class="soft" id="exportFlow">导出已保存版本</button>{% endif %}
@@ -59,6 +67,7 @@
 {% if item.elapsed_ms is defined %}<details><summary>{{item.elapsed_ms}} ms · 模型调用 {{item.calls|length}} 次</summary><p>节点输入（前 4000 字）</p><p>{{item.input}}</p></details>{% endif %}
 {% for draft in item.drafts %}<details><summary>第 {{loop.index}} 轮</summary><p>{{draft}}</p></details>{% endfor %}
 {% if item.answer %}<article>{{item.answer}}</article><small>{{item.sources|join(' · ')}}</small>{% endif %}
+{% if item.early %}<small>已命中提前结束条件</small>{% endif %}
 {% if item.error %}<p role="alert">{{item.error}}</p>{% endif %}
 {% if state=='waiting' and loop.index0==waiting %}
 <form class="review" action="{{base}}flows/{{flow[0]}}/review/{{id}}" method="post">
@@ -72,13 +81,15 @@
 <div class="nodebody"><strong></strong><small></small></div><input type="hidden" name="node">
 <button class="ghost" type="button" data-up aria-label="上移">↑</button><button class="ghost" type="button" data-down aria-label="下移">↓</button><button class="ghost" type="button" data-remove aria-label="移除">{{icon('close')}}</button>
 <details class="options"><summary>节点配置</summary>
-<label>节点类型<select class="kind"><option value="agent">智能体生成 / 分类</option><option value="retrieve">仅检索资料</option><option value="merge">合并文本</option></select></label>
+<label>节点类型<select class="kind"><option value="agent">智能体生成 / 分类</option><option value="supervisor">主管分派任务</option><option value="retrieve">仅检索资料</option><option value="merge">合并文本</option></select></label>
 <label>输入模板<textarea class="mapping" maxlength="1000" rows="2" placeholder="{% raw %}原任务 {{input}}，上游节点 1 的结果 {{1}}{% endraw %}"></textarea></label><small>仅可引用直接上游。留空自动合并。调整顺序后请复核序号。</small>
 <label>输入来源<select class="routing"><option value="auto">按顺序接收</option><option value="start">直接接收任务输入</option><option value="custom">选择上游节点</option></select></label>
 <div class="parents"></div>
-<label>执行条件<select class="op"><option value="always">始终执行</option><option value="contains">输入包含</option><option value="excludes">输入不包含</option></select></label>
+<label>执行条件<select class="op"><option value="always">始终执行</option><option value="contains">输入包含</option><option value="starts">开头为</option><option value="equals">完全等于</option><option value="excludes">输入不包含</option></select></label>
 <input class="term" placeholder="条件关键词" maxlength="80" hidden>
 <label>执行轮数<select class="repeat"><option value="1">1 轮</option><option value="2">2 轮 · 改进一次</option><option value="3">3 轮 · 改进两次</option></select></label>
+<label>回答包含以下内容时提前结束循环<input class="stop" maxlength="80" placeholder="可选，例如 审核通过"></label>
+<label>节点异常<select class="failure"><option value="halt">停止工作流</option><option value="skip">跳过并继续其他分支（权限异常仍停止）</option></select></label>
 <label class="check"><input type="checkbox" class="approval">执行前由我审批</label></details>
 <button type="button" class="port out" aria-label="连接输出"></button></div></template>
 <script id="saved-steps" type="application/json">{{(flow[3] if flow else [])|tojson}}</script>

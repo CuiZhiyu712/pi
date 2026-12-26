@@ -19,11 +19,11 @@ sudo -u postgres psql -v ON_ERROR_STOP=1 personal_agent -c 'SET ROLE personal_ag
 sudo install -m644 evaluations.py example.py example_judge.py judge.py /opt/agent-portal/
 sudo -u postgres psql -v ON_ERROR_STOP=1 personal_agent -c 'SET ROLE personal_agent' -f - < unified.sql
 sudo install -m644 unified.py bridge.py classification.py shares.py /opt/agent-portal/
-for module in runs studio experiments models plugins applications; do
+for module in runs studio experiments models plugins applications memory rag_eval; do
     sudo -u postgres psql -v ON_ERROR_STOP=1 personal_agent -c 'SET ROLE personal_agent' -f - < "$module.sql"
     sudo install -m644 "$module.py" /opt/agent-portal/
 done
-sudo install -m644 flows.py graph.py /opt/agent-portal/
+sudo install -m644 flows.py graph.py deletion.py libraries.py actions.py clock_mcp.py market.py context_budget.py /opt/agent-portal/
 sudo install -d /opt/agent-portal/static
 sudo install -m644 static/* /opt/agent-portal/static/
 sudo install -m644 gateway.py worker.py archive.py spaces.py parser.py retrieval.py encoder.py /opt/agent-portal/

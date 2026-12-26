@@ -1,0 +1,31 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>记忆中心</title>
+{% include 'navigation.html' %}
+{% set base='/account/spaces/' ~ space[0] ~ '/' %}
+<main><header>记忆中心 / {{space[1]}}<a href="{{base}}">返回对话</a></header>
+<section class="contentpage hub">
+<div><h1>记忆中心</h1><p>账号记忆可以跨空间使用。项目记忆只在当前工程空间生效，助手记忆只在指定智能体生效。同主题优先使用助手、其次项目、最后账号。</p></div>
+<section class="panel"><h2>本空间隐私设置</h2>
+<form method="post"><input type="hidden" name="action" value="settings">
+<label><input type="checkbox" name="enabled" {{'checked' if enabled}}> 在私人对话使用长期记忆，包括固定偏好</label>
+<label><input type="checkbox" name="auto" {{'checked' if auto}}> 从成功对话的用户输入中自动提取偏好</label>
+<p>关闭使用后同时暂停自动提取。开启后，普通助手写入项目，指定助手写入自身。例如“请叫我小林”“用中文回答”“记住 项目代号：蓝桥”。自动识别只覆盖部分句式，请勿输入敏感信息。</p>
+<p>相关记忆会随问题发给模型。删除不会清除聊天记录或本对话的历史摘要。评测、调试和工作流不使用长期记忆。</p>
+<div class="row"><button>保存设置</button><a href="{{base}}">空间固定偏好</a><a href="{{base}}agents">助手固定偏好</a></div></form></section>
+{% macro fields(content='', importance=3) %}
+<label>内容<textarea name="content" rows="2" maxlength="400" required>{{content}}</textarea></label>
+<label>重要性<select name="importance">{% for i in range(1,6) %}<option value="{{i}}" {{'selected' if i==importance}}>{{i}}{{' · 高' if i==5 else ' · 低' if i==1}}</option>{% endfor %}</select></label>
+{% endmacro %}
+<section class="panel"><h2>添加记忆</h2><p>同一范围内，相同主题会更新原记录。手动保存后自动提取无法覆盖。重要性为 4 或 5 的记忆可在没有关键词匹配时参与排序。</p>
+<form method="post"><input type="hidden" name="action" value="add">
+<div class="row route-form"><label>使用范围<select name="scope"><option value="space">当前项目</option><option value="user">整个账号</option>
+{% for id,name in agents.items() %}<option value="{{id}}">助手 · {{name}}</option>{% endfor %}</select></label>
+<label>主题<input name="topic" maxlength="40" required placeholder="例如 回答语言"></label></div>
+{{fields()}}<button>保存记忆</button></form></section>
+<h2>可用记忆 · {{items|length}}</h2>
+{% for id,sid,aid,topic,content,importance,manual,updated in items %}
+<details class="panel"><summary>{{topic}} · {{'助手 · ' ~ agents[aid] if aid else '当前项目' if sid else '整个账号'}} · {{'手动' if manual else '自动'}}</summary>
+<p>{{updated.strftime('%Y-%m-%d %H:%M')}} · 北京时间</p>
+<form method="post"><input type="hidden" name="id" value="{{id}}">{{fields(content,importance)}}
+<div class="row"><button name="action" value="edit">更新内容</button><button class="ghost" name="action" value="delete" formnovalidate>删除记忆</button></div></form></details>
+{% else %}<p>尚未保存独立记忆。可在上方添加，或开启自动提取后开始对话。</p>{% endfor %}
+</section></main></html>

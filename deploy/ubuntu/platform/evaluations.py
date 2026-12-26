@@ -4,6 +4,7 @@ from psycopg2.extras import Json
 from datasets import snapshot, authorized
 from flows import reserve
 from judge import DIMENSIONS
+from rag_eval import register_rag_eval
 
 
 def workflow_cost(steps):
@@ -173,7 +174,9 @@ def report(cur, sid, eid):
                 count=count,start=start,scores=list(scores.values()),cases=cases,pending=pending)
 
 
-def register_evaluations(bp, owned, database, cache):
+def register_evaluations(bp, owned, database, cache, vector):
+    register_rag_eval(bp, owned, database, vector)
+
     @bp.get("/<int:sid>/evaluations/<int:eid>/export")
     def export_evaluation(sid,eid):
         with database() as cur:

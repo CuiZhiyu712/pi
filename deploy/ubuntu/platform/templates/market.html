@@ -1,0 +1,15 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>智能体模板市场</title>{% from 'ui.html' import icon %}{% include 'navigation.html' %}
+<main><header><a href="{{base}}agents">返回智能体管理</a></header>
+<section class="contentpage"><h1>智能体模板市场</h1>
+<p>导入后先核对提示词，再保存到自己的空间。不会继承工具、知识库、数据集权限和记忆。下架不会删除已经导入的副本。</p>
+<h2>内置模板</h2><div class="grid">
+{% for key,title in [('planner','任务规划'),('knowledge','知识问答'),('research','资料研究'),('review','代码审查'),('classify','文本分类')] %}
+<article><h3>{{title}}</h3><a class="soft" href="{{base}}agents/new?preset={{key}}">使用模板</a></article>{% endfor %}</div>
+<h2>成员分享</h2><div class="grid">
+{% for id,name,version,instruction,prompt,owner,sid,aid in items %}
+<article><h3>{{name}}</h3><small>{{owner}} · v{{version}}</small>
+<details><summary>检查提示词</summary><p>{{instruction}}</p><p>{{prompt or '直接使用用户输入'}}</p></details>
+<a class="soft" href="{{base}}agents/new?listing={{id}}">导入编辑区</a>
+{% if sid==space[0] %}<form method="post"><input type="hidden" name="listing" value="{{id}}"><button class="ghost" name="action" value="remove">下架</button></form>{% endif %}</article>
+{% else %}<p>暂无分享。可在智能体卡片上选择「分享至市场」。</p>{% endfor %}</div></section></main></html>

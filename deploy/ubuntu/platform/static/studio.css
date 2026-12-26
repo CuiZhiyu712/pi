@@ -4,3 +4,16 @@
 .studio .history select {margin-block:10px}
 .studio .row {flex-wrap:wrap}
 .studio label {min-width:0}
+.studio.agentform{background:none;border:0;box-shadow:none;padding:0;margin:0}
+.editor-columns{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(300px,1fr);gap:20px}
+.editor-columns>div{display:grid;align-content:start;gap:18px;min-width:0}
+.editor-columns .panel{display:grid;gap:12px;min-width:0}
+.editor-columns h2{display:flex;align-items:center;gap:10px;font-size:17px;margin:0}
+.studio .title{flex-wrap:wrap;gap:12px;overflow-wrap:anywhere;margin:0}
+.studio .choice{display:flex;align-items:center;gap:9px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;cursor:pointer;overflow-wrap:anywhere;margin:0}
+.studio .choice:has(:checked){border-color:var(--brand);background:var(--tint)}
+.studio .choice input{width:16px;height:16px;accent-color:var(--brand);margin:0}
+.studio .panel label:not(.choice){display:grid;gap:6px}
+.studio textarea{resize:vertical;line-height:1.6}
+.studio output:empty{display:none}
+@media(max-width:1000px){.editor-columns{grid-template-columns:minmax(0,1fr)}.studio .panel{padding:16px}}

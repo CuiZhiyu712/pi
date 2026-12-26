@@ -2,6 +2,7 @@
 from flask import abort, g, redirect, render_template, request
 from concurrent.futures import ThreadPoolExecutor
 from werkzeug.exceptions import HTTPException
+from libraries import folders
 
 TOOLS = {"conversation":"工程对话","studio":"工程智能体","agent-data":"Agent 数据与 Opik",
          "ml-data":"标注与 Label Studio","agent-evaluation":"Opik 实验",
@@ -127,7 +128,8 @@ def register_unified(bp,owned,database,native):
             versions = cur.fetchall()
             cur.execute("SELECT count(*) FROM space_docs WHERE space_id=%s",(sid,))
             docs = cur.fetchone()[0]
-        return render_template("catalog.html",**ctx,versions=versions,docs=docs)
+            libraries=folders(cur,sid,g.user)
+        return render_template("catalog.html",**ctx,versions=versions,docs=docs,libraries=libraries)
 
     @bp.get("/<int:sid>/console")
     def console(sid):

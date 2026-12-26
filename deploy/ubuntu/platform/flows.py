@@ -1,7 +1,7 @@
 """Owner-scoped workflow graphs with pinned versions and durable approval barriers."""
 import json
 from time import monotonic
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from graph import configure, inputs, parents_of, schedule
 from flask import abort, g, redirect, render_template, request
 from psycopg2.extras import Json
@@ -9,10 +9,11 @@ from retrieval import evidence
 from datasets import authorized
 
 
-def reserve(cur, cost):
-    cur.execute("SELECT username FROM portal_users WHERE username=%s FOR UPDATE", (g.user,))
+def reserve(cur, cost, *, continuing=None):
+    user=continuing or g.user
+    cur.execute("SELECT username FROM portal_users WHERE username=%s FOR UPDATE", (user,))
     cur.execute("""WITH tasks AS (
-        SELECT 1 AS cost, t.status, t.created FROM turns t JOIN conversations c ON t.chat_id=c.id
+        SELECT t.units AS cost, t.status, t.created FROM turns t JOIN conversations c ON t.chat_id=c.id
         JOIN spaces s ON s.id=c.space_id WHERE s.owner=%s
         UNION ALL
         SELECT COALESCE(r.cost,jsonb_array_length(r.steps)),r.status,r.created FROM workflow_runs r
@@ -21,8 +22,10 @@ def reserve(cur, cost):
         SELECT 1,j.status,e.created FROM evaluation_judgments j JOIN evaluations e ON e.id=j.evaluation_id
         JOIN spaces s ON s.id=e.space_id WHERE s.owner=%s)
         SELECT COALESCE(sum(cost) FILTER(WHERE created>now()-interval '24 hours'),0),
-        count(*) FILTER(WHERE status IN ('queued','running')) FROM tasks""", (g.user, g.user, g.user))
+        count(*) FILTER(WHERE status IN ('queued','running')) FROM tasks""", (user,user,user))
     used, active = cur.fetchone()
+    if continuing:
+        return used+cost<=100
     if active or used + cost > 100:
         abort(429, "请等待当前任务完成。24 小时内对话、工作流节点及模型裁判共计最多 100 次。")
 
@@ -184,7 +187,7 @@ def process_flow(database, vector, generate):
         try:
             for _ in range(step.get("repeat", 1)):
                 with database() as cur:
-                    cur.execute("""SELECT v.instruction,v.generation FROM private_agent_versions v JOIN spaces s ON v.space_id=s.id
+                    cur.execute("""SELECT v.instruction,v.generation,s.owner FROM private_agent_versions v JOIN spaces s ON v.space_id=s.id
                                    JOIN portal_users u ON u.username=s.owner WHERE v.space_id=%s AND v.agent_id=%s
                                    AND v.version=%s AND u.enabled AND u.role IN ('member','admin')""",
                                 (sid, step["agent"], step["version"]))
@@ -193,8 +196,8 @@ def process_flow(database, vector, generate):
                         raise PermissionError()
                     docs = []
                     if step["mode"] != "chat" and step.get("kind") != "merge":
-                        query = source[:4000] if step.get("mapping") or step.get("kind") == "retrieve" else prompt
-                        docs = evidence(cur, query, vector, space_id=sid if step["mode"] == "private" else None)
+                        query = source[:4000] if step.get("mapping") or step.get("kind") == "retrieve" or any(steps[p].get("kind")=="supervisor" for p in parents_of(steps,i)) else prompt
+                        docs = evidence(cur, query, vector, space_id=sid,mode=step["mode"],actor=config[2],options=config[1])
                         if not docs:
                             raise LookupError()
                 if step.get("kind") == "retrieve":
@@ -204,32 +207,58 @@ def process_flow(database, vector, generate):
                     rounds.append(source[:6000])
                     break
                 previous = f"\n上一轮草稿，请根据任务改进：{rounds[-1][:6000]}" if rounds else ""
+                if step.get("kind")=="supervisor" and not step.get("debug"):
+                    workers={str(j+1):node["name"] for j,node in enumerate(steps) if i in parents_of(steps,j)}
+                    rule="\n你是主管。为以下每个节点各分配一个具体子任务。只输出 JSON 对象，键为节点编号字符串，值为不超过 1500 字的子任务。"+json.dumps(workers,ensure_ascii=False)
+                    plan=generate(question,[],config[0]+rule,calls=output["calls"],scope=(sid,"flow",job),
+                                  options=dict(config[1],format="json",user_prompt=""))
+                    tasks=json.loads(plan)
+                    if not isinstance(tasks,dict) or tasks.keys()!=workers.keys() or not all(
+                            isinstance(v,str) and v.strip() and len(v)<=1500 for v in tasks.values()):
+                        raise ValueError("Invalid assignments")
+                    output["assignments"]=tasks
+                    rounds.append(plan)
+                    break
                 rounds.append(generate(question + previous, docs, config[0], calls=output["calls"], scope=(sid,"flow",job),options=config[1]))
+                if step.get("stop") and step["stop"].casefold() in rounds[-1].casefold():
+                    output["early"]=True
+                    break
             output.update(state="done", answer=rounds[-1], drafts=rounds[:-1], sources=[title for title, _ in docs])
         except Exception as exc:
             print("Workflow failed", job, i, type(exc).__name__, flush=True)
             message = "当前节点未检索到资料" if type(exc) is LookupError else "节点执行失败，请检查权限或模型服务"
-            output.update(state="failed", error=message, drafts=rounds)
+            skip=step.get("failure")=="skip" and not isinstance(exc,PermissionError)
+            output.update(state="skipped" if skip else "failed",error=message,drafts=rounds)
         output["elapsed_ms"] = round((monotonic() - started)*1000)
         return output
 
-    with ThreadPoolExecutor(max_workers=2) as pool:
+    capacity = 2
+    active = {}
+    with ThreadPoolExecutor(max_workers=capacity) as pool:
         while True:
             ready, waiting = schedule(steps, results, prompt)
-            if waiting is not None:
+            if waiting is not None and not active:
                 results[waiting]["state"] = "waiting"
                 save("waiting", waiting)
                 break
-            if not ready:
+            if not ready and not active:
                 save("done")
                 break
-            batch = ready[:2]
-            for i in batch:
-                results[i]["state"] = "running"
-            save("running")
-            for i, output in zip(batch, pool.map(execute, batch)):
-                results[i] = output
+            # Do not admit new work across a review barrier. Already running siblings drain first.
+            if waiting is None and ready:
+                launch = ready[:capacity-len(active)]
+                for i in launch:
+                    results[i]["state"] = "running"
+                save("running")
+                for i in launch:
+                    active[pool.submit(execute, i)] = i
+            finished, _ = wait(active, return_when=FIRST_COMPLETED)
+            for future in finished:
+                results[active.pop(future)] = future.result()
             if any(result["state"] == "failed" for result in results):
+                # Preserve all calls and completed outputs for checkpoint retry.
+                for future, i in active.items():
+                    results[i] = future.result()
                 save("failed", error="执行中断，未启动的节点已停止。")
                 break
             save("running")

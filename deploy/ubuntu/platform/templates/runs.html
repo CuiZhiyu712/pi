@@ -4,7 +4,7 @@
 {% set base='/account/spaces/' ~ space[0] ~ '/' %}
 <link rel="stylesheet" href="/account/assets/runs.css">
 <main><header><div class="row">{{icon('flow')}} 运行中心 <i>/</i> <b>{{space[1]}}</b></div>
-<a class="soft" href="{{base}}overview">空间用量</a></header>
+<div class="row"><a class="soft" href="{{base}}runs/metrics">工具与任务评测</a><a class="soft" href="{{base}}overview">空间用量</a></div></header>
 <section class="contentpage hub runs">
 <div class="title"><div><h1>运行中心</h1><p>查看执行进度和模型请求耗时。排队中的独立任务可以暂停或取消，评测子任务请在报告中查看。</p></div></div>
 <section class="panel">

@@ -1,0 +1,68 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{'编辑' if item else '新建'}}智能体 · {{space[1]}}</title>
+{% from 'ui.html' import icon %}
+{% include 'navigation.html' %}
+{% set base='/account/spaces/' ~ space[0] ~ '/' %}
+<link rel="stylesheet" href="/account/assets/studio.css">
+<script src="/account/assets/studio.js" defer></script>
+<main><header><div class="row"><a href="{{base}}agents">智能体管理</a> / <b>{{'编辑智能体' if item else '新建智能体'}}</b></div></header>
+<section class="contentpage">
+<form class="studio agentform" method="post" action="{{base}}agents" data-url="{{base}}studio/{{item[0] if item else 0}}">
+{% if item %}<input type="hidden" name="agent" value="{{item[0]}}"><input type="hidden" name="version" value="{{item[4]}}">{% endif %}
+<div class="title"><div><h1>{{item[1] if item else '新建智能体'}}</h1>
+<small>{{'当前 v' ~ item[4] ~ ' · 保存后发布新版本，已有对话和工作流保留原版本。' if item else '选择模板或从空白开始，保存前可试跑。'}}</small></div>
+<div class="row"><button type="button" class="soft load">读取草稿</button><button type="button" class="soft save">保存草稿</button>
+<button name="action" value="{{'edit' if item else 'create'}}">{{'保存新版本' if item else '创建智能体'}}</button></div></div>
+<output role="status"></output>
+<div class="editor-columns"><div>
+<section class="panel"><h2>{{icon('bot')}} 角色与任务</h2>
+<label>从模板开始<select class="preset" disabled><option value="">自定义</option><option value="planner">规划型智能体</option><option value="knowledge">知识库智能体</option><option value="research">资料研究</option><option value="review">代码审查</option><option value="classify">文本分类</option></select></label>
+<label>智能体名称<input required name="name" maxlength="48" value="{{seed[1] if seed else ''}}" placeholder="例如 简历评审助手"></label>
+<label>系统提示词<textarea name="instruction" required rows="7" maxlength="2000" placeholder="描述角色、职责、回答边界和输出要求">{{seed[2] if seed else ''}}</textarea></label>
+<label>用户提示词<textarea name="user_prompt" rows="4" maxlength="1500" placeholder="请分析以下问题并给出建议：{% raw %}{{input}}{% endraw %}">{{config.user_prompt or ''}}</textarea></label>
+<small>留空直接使用原问题。填写时用一个 {% raw %}{{input}}{% endraw %} 代表本轮问题或节点输入。</small>
+<details id="tune"><summary>优化提示词 · 本地规则</summary>
+<p>根据当前资料来源和输出格式整理约束，原文保留在编辑区直到你应用建议。</p>
+<button type="button" class="soft" id="suggest">生成优化建议</button>
+<textarea id="candidate" aria-label="优化建议" rows="6" maxlength="2000"></textarea>
+<button type="button" id="accept-prompt">应用建议</button>
+<a href="{{base}}evaluations" target="_blank" rel="noopener">对比评测两个已授权版本</a></details>
+<details><summary>系统提示词变量</summary>
+<label>每行一个变量<textarea name="variables" rows="2" maxlength="2000" placeholder="领域=财务"></textarea></label>
+<small>用 {% raw %}{{领域}}{% endraw %} 引用。试跑和发布时替换，草稿保留变量。</small></details></section>
+<section class="panel"><h2>试跑与版本</h2>
+<label>试跑问题<textarea name="question" rows="3" maxlength="4000" placeholder="输入一个真实场景的问题"></textarea></label>
+<button class="soft" type="button" id="preview-kb" data-url="{{base}}studio/preview">预览检索片段 · 不调用模型</button>
+<div id="kb-results" aria-live="polite"></div>
+<button class="soft debug" formaction="{{base}}studio/debug" formtarget="_blank" formnovalidate>试跑草稿</button>
+<small>在独立对话中试跑，最多使用 3 次额度。数据表查询需使用已授权的正式版本。</small>
+{% if item %}<details class="history"><summary>版本对比与回滚</summary><select aria-label="历史版本"></select><pre></pre><button type="button" class="soft restore" disabled>恢复到编辑区</button><small>确认差异后保存为新版本。</small></details>{% endif %}</section>
+</div><div>
+<section class="panel"><h2>{{icon('book')}} 知识库</h2>
+<label>默认资料来源<select name="mode">{% for key,label in [('chat','普通对话'),('private','本空间全部私人资料'),('shared','全部可访问共享库')] %}<option value="{{key}}" {{'selected' if item and item[3]==key}}>{{label}}</option>{% endfor %}</select></label>
+<small>勾选后仅在所选库中检索，可同时选择私人和共享库。无匹配时不生成回答。</small>
+{% for key in config.get('libraries',[]) if key[1:]|int not in libraries[key[0]] %}
+<label class="choice"><input type="checkbox" name="libraries" value="{{key}}" checked>已失去权限，请取消勾选并重新确认检索范围</label>
+{% endfor %}
+{% for scope,label,path in [('p','私人资料库',base ~ 'data'),('s','共享知识库','/account/')] %}
+<div class="title"><b>{{label}}</b><a href="{{path}}" target="_blank" rel="noopener">管理 ↗</a></div>
+{% for id,name in libraries[scope].items() %}{% set key=scope ~ id %}
+<label class="choice"><input type="checkbox" name="libraries" value="{{key}}" {{'checked' if key in config.get('libraries',[])}}>{{name}}</label>
+{% endfor %}{% endfor %}
+<label>检索 Top K<input type="number" name="top_k" min="1" max="10" required value="{{config.get('top_k',3)}}"></label>
+<small>所有选中库合计返回 1 至 10 个最相关片段。</small>
+<label>最低混合匹配分<input type="number" min="0" max="1" step="any" name="threshold" value="{{config.get('threshold',0)}}" required></label>
+<label>关键词重排序<select name="rerank"><option value="yes">开启</option><option value="no" {{'selected' if config.get('rerank')==false}}>关闭</option></select></label></section>
+<section class="panel"><h2>只读工具</h2><small>仅私人对话与草稿试跑启用。模型可自主选择最多两次，结果会发送给模型。普通对话不读取知识库。</small>
+{% for key,title in tool_list.items() %}<label class="choice"><input type="checkbox" name="tools" value="{{key}}" {{'checked' if key in config.get('tools',[])}}>{{title}}</label>{% endfor %}
+<small>文件读取需要勾选私人库。数据查询可读取授权表的整行，包括所有列，请先核实数据范围。</small></section>
+<section class="panel"><h2>独立记忆</h2>
+<label>此助手的长期偏好<textarea rows="4" name="agent_memory" maxlength="1500" placeholder="例如，汇报时先列风险，再列待办">{{agent_memory}}</textarea></label>
+<small>保存智能体后生效，清空后保存即可遗忘。所有版本的私人对话共享，不进入草稿、复制、评测或市场。</small></section>
+<section class="panel"><h2>生成参数</h2>
+<label>温度 Temperature<input name="temperature" type="number" min="0" max="2" step="any" placeholder="模型默认" value="{{config.temperature if config.get('temperature') is not none else ''}}"></label>
+<small>0 至 2，越低越稳定。手动填写会关闭 DeepSeek 思考模式。</small>
+<label>输出要求<select name="format"><option value="text">跟随指令</option><option value="json" {{'selected' if config.format=='json'}}>JSON 对象（服务端校验）</option></select></label>
+<label>输出上限（Token）<input name="max_tokens" type="number" min="128" max="4096" placeholder="沿用场景上限" value="{{config.max_tokens or ''}}"></label>
+<small>最多使用场景允许的额度，格式校验失败将停止任务。</small></section>
+</div></div></form></section></main></html>

@@ -1,0 +1,26 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>工具与任务评测 · {{space[1]}}</title>
+{% from 'ui.html' import icon %}{% include 'navigation.html' %}
+{% set base='/account/spaces/' ~ space[0] ~ '/' %}
+{% macro rate(n,total) %}{{'%.1f%%'|format(100*n/total) if total else '暂无样本'}}{% endmacro %}
+<main><header><div class="row">{{icon('spark')}} 工具与任务评测 <i>/</i> <b>{{space[1]}}</b></div>
+<a class="soft" href="{{base}}evaluations">评测中心</a></header>
+<section class="contentpage hub">
+<div class="title"><div><h1>工具与任务评测</h1><p>按任务创建时间统计当前空间，刷新即可查看最新结果。</p></div>
+<div class="row">{% for n in [1,7,30] %}<a class="{{'primary' if days==n else 'soft'}}" href="?days={{n}}">近 {{n}} 天</a>{% endfor %}</div></div>
+<div class="columns">
+<section class="panel"><h2>工具调用成功率 · {{rate(succeeded,invoked)}}</h2>
+<p>{{succeeded}} / {{invoked}} 次正常返回。空结果也算执行成功，单独列出。仅含升级后实际执行并记录结果的对话工具，排除选择工具和被拦截的请求。</p>
+{% for tool,returned,empty,total,p95 in calls %}
+<div class="entry"><div><strong>{{tools.get(tool,tool)}}</strong><small>返回数据 {{returned}} · 空结果 {{empty}} · 失败 {{total-returned-empty}} · P95 {{p95}} ms</small></div>
+<div class="meter"><progress max="{{total}}" value="{{returned+empty}}"></progress><small>{{rate(returned+empty,total)}} · {{returned+empty}} / {{total}}</small></div></div>
+{% else %}<p>暂无工具调用。可在智能体编辑页启用工具并发起对话。</p><a href="{{base}}agents">智能体管理</a>{% endfor %}</section>
+<section class="panel"><h2>任务完成率 · {{rate(completed,attempts)}}</h2>
+<p>{{completed}} / {{attempts}} 次执行完成。统计已结束的成功和失败任务，包含评测样本，每次重试独立计数。排除调试、取消、拒绝和未结束的任务。</p>
+{% for kind,resource,version,name,done,total in tasks %}
+<div class="entry"><div><strong>{{name}}</strong><small>{{'工作流' if kind=='flow' else '对话'}}{% if resource %} #{{resource}} · v{{version}}{% endif %} · 未完成 {{total-done}}</small></div>
+<div class="meter"><progress max="{{total}}" value="{{done}}"></progress><small>{{rate(done,total)}} · {{done}} / {{total}}</small></div></div>
+{% else %}<p>尚无已结束的任务。</p>{% endfor %}
+<p>对话需生成非空回答，知识库模式还需返回来源。工作流需至少完成一个节点且没有节点错误。答案正确性请查看评测报告。</p>
+<a href="{{base}}runs?status=failed">排查失败任务 {{icon('arrow')}}</a></section>
+</div></section></main></html>

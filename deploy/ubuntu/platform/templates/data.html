@@ -2,9 +2,12 @@
 <title>数据中心 · Personal Agent</title>
 {% from 'ui.html' import icon %}
 {% include 'navigation.html' %}
+<script src="/account/assets/drop.js" defer></script>
 {% set base='/account/spaces/' ~ space[0] ~ '/' %}
 <main><header><div class="row">{{icon('data')}}数据中心 <i>/</i> <b>{{space[1]}}</b></div><a href="/account/" class="soft">{{icon('book')}}共享知识库</a></header>
 <section class="contentpage"><div class="title"><div><h1>私人资料库</h1><p>在当前空间上传资料、查看索引进度和测试检索。</p></div><button data-open="upload">{{icon('upload')}}上传文件</button></div>
+{% from "folders.html" import tabs,picker,splitting %}
+{{tabs(libraries,current,base ~ 'data',base ~ 'folders')}}
 <div class="metrics">
 {% for key,title,num in [('data','文档数量',docs|length),('file','文本片段',docs|sum(attribute=3)),('spark','已生成向量',docs|sum(attribute=2))] %}
 <div class="panel row"><span class="tile {{key}}">{{icon(key)}}</span><div><small>{{title}}</small><strong>{{num}}</strong></div></div>{% endfor %}</div>
@@ -15,16 +18,18 @@
 <div id="files" {% if query %}hidden{% endif %}><div class="row filters"><label class="find">{{icon('search')}}<input id="filter" placeholder="按文件名查找"></label>
 <select id="type" aria-label="文件类型"><option value="">全部类型</option>{% for ext in ['pdf','docx','md','txt'] %}<option value="{{ext}}">{{ext|upper}}</option>{% endfor %}</select>
 <a class="soft" href="{{base}}data">刷新</a></div>
-<div class="tablewrap"><table><thead><tr><th>文档名称</th><th>索引状态</th><th>已处理片段</th><th>操作</th></tr></thead>
-<tbody>{% for id,title,ready,total in docs %}{% set ext=title.split('.')[-1]|lower %}
+<div class="tablewrap"><table><thead><tr><th>文档名称</th><th>所属知识库</th><th>索引状态</th><th>已处理片段</th><th>操作</th></tr></thead>
+<tbody>{% for id,title,ready,total,folder in docs %}{% set ext=title.split('.')[-1]|lower %}
 <tr data-title="{{title}}" data-ext="{{ext}}"><td><button class="ghost preview" data-url="{{base}}docs/{{id}}"><span class="filetype {{ext}}">{{ext|upper}}</span>{{title}}</button></td>
+<td><form class="row" method="post" action="{{base}}docs/{{id}}/move">{{picker(libraries,folder)}}<button class="soft">移动</button></form></td>
 <td><span class="badge {{'done' if total==ready else 'running'}}">{{'已就绪' if total==ready else '索引中'}}</span></td><td>{{ready}} / {{total}}</td>
 <td><form action="{{base}}docs/{{id}}/delete" method="post" data-confirm><input type="hidden" name="center" value="1"><button class="ghost" aria-label="删除 {{title}}">{{icon('trash')}}</button></form></td></tr>
 {% endfor %}</tbody></table></div>
 <div id="nothing" class="blank" {% if docs %}hidden{% endif %}>{{icon('folder')}}<h3>{{'没有匹配的文件' if docs else '还没有私人资料'}}</h3><small>支持 PDF、DOCX、Markdown、TXT</small></div></div></section>
 </section>
 <dialog id="upload"><form method="post" action="{{base}}docs" enctype="multipart/form-data"><h2>上传私人资料</h2><input type="hidden" name="center" value="1">
-<label class="drop">{{icon('upload')}}选择文件或拖入此处<input type="file" name="file" accept=".pdf,.docx,.txt,.md" required></label>
+{{splitting()}}<label>上传至{{picker(libraries,current)}}</label>
+<label class="drop">{{icon('upload')}}选择文件或拖入此处<input type="file" name="file" accept=".pdf,.docx,.txt,.md,.markdown" required></label>
 <p>单文件不超过 4 MB，PDF 最多读取 60 页。只保存提取的正文，每份最多 6 万字。</p>
 <div class="row"><button class="ghost" type="button" data-close>取消</button><button>上传并建立索引</button></div></form></dialog>
 <dialog id="preview"><div class="title"><h2></h2><button class="ghost" data-close>关闭</button></div><article></article></dialog></main></html>

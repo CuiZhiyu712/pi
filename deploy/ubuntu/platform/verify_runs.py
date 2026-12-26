@@ -5,7 +5,7 @@ from unittest.mock import Mock
 from flask import Blueprint, Flask, abort, g
 from redis.exceptions import RedisError
 from gateway import database
-from runs import register_runs
+from runs import execution_metrics, register_runs
 from worker import recover
 
 
@@ -63,6 +63,7 @@ def verify(cur):
     assert "first" not in client.get(base+"?kind=flow").get_data(as_text=True)
     user, stranger = stranger, user
     assert client.get(base).status_code == 404
+    assert client.get(base+"/metrics").status_code == 404
     assert action("turn",turn,"pause") == action("turn",turn,"pause",space=other) == 404
     user = stranger
     assert action("flow",flow,"retry","yes") == 429
@@ -71,17 +72,44 @@ def verify(cur):
     assert action("turn",turn,"resume") == 303
     assert action("turn",turn,"cancel") == 303
     assert action("turn",turn,"resume") == 409
+    for key in (None,token_hex(16)):
+        cur.execute("""INSERT INTO turns(chat_id,question,mode,status,stream_key)
+                       VALUES (%s,'retry','chat','failed',%s) RETURNING id""",(chat,key))
+        parent=cur.fetchone()[0]
+        assert action("turn",parent,"retry","yes")==303
+        cur.execute("""SELECT t.id,t.stream_key FROM turns t JOIN run_retries r ON t.id=r.child
+                       WHERE r.space_id=%s AND r.kind='turn' AND r.parent=%s""",(sid,parent))
+        child,new_key=cur.fetchone()
+        if key is None:
+            assert new_key is None
+        else:
+            assert new_key and new_key!=key
+        assert action("turn",child,"cancel")==303
     assert action("flow",flow,"retry") == 400
     cur.execute("INSERT INTO model_routes VALUES(%s,'flow','deepseek-flash',NULL,256)", (sid,))
     for _ in range(2):
         assert action("flow",flow,"retry","yes") == 303
-    assert cache.lpush.call_count == 2
+    assert cache.lpush.call_count == 4
     cur.execute("SELECT max_tokens FROM model_snapshots WHERE space_id=%s AND kind='flow'", (sid,))
     assert cur.fetchall() == [(1400,), (1400,)]
     cur.execute("SELECT outputs FROM workflow_runs WHERE workflow_id=%s AND status='queued'", (fid,))
     assert cur.fetchall() == [([{"state":"done","answer":"a"},{"state":"pending"}],)]
     cur.execute("SELECT count(*) FROM space_events WHERE space_id=%s AND action='run_pause'", (sid,))
     assert cur.fetchone() == (1,)
+    assert client.get(base+"/metrics?days=-1").status_code == 400
+    cur.execute("""INSERT INTO turns(chat_id,question,mode,status,answer,trace)
+                   VALUES (%s,'q','chat','done','reply',
+                    '[{"tool":"clock","outcome":"returned","ms":2},{"tool":"file","outcome":"empty","ms":4}]'),
+                   (%s,'q','private','done','no documents','[]'),
+                   (%s,'q','chat','failed',NULL,'[{"tool":"file","outcome":"failed","ms":10}]')""",
+                (chat,chat,chat))
+    summary = execution_metrics(cur, sid, 7)
+    assert (summary["completed"], summary["attempts"]) == (1,6), summary
+    assert (summary["succeeded"], summary["invoked"]) == (2,3)
+    assert summary["calls"][0] == ("file",0,1,2,10)
+    page = client.get(base+"/metrics?days=7").get_data(as_text=True)
+    assert "66.7%" in page and "16.7%" in page
+    assert execution_metrics(cur, other, 7)["invoked"] == 0
 
 
 def verify_recovery(cur):

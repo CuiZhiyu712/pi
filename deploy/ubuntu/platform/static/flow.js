@@ -75,8 +75,10 @@ function refresh() {
     const tags = ['输入 '+(links.join(' + ') || (custom ? '未连接' : '任务'))];
     const kind = node.querySelector('.kind').value;
     node.querySelector('.repeat').disabled = kind !== 'agent';
-    if (kind !== 'agent') tags.push(kind === 'merge' ? '合并文本' : '仅检索');
-    if (op !== 'always') tags.push(op === 'contains' ? '包含关键词' : '排除关键词');
+    if (kind !== 'agent') tags.push(node.querySelector('.kind').selectedOptions[0].textContent);
+    node.querySelector('.stop').disabled=kind!=='agent' || node.querySelector('.repeat').value==='1';
+    if (node.querySelector('.failure').value==='skip') tags.push('异常跳过');
+    if (op !== 'always') tags.push(node.querySelector('.op').selectedOptions[0].textContent);
     if (node.querySelector('.approval').checked) tags.push('需审批');
     const repeat = node.querySelector('.repeat').value;
     if (repeat !== '1') tags.push(repeat+' 轮');
@@ -141,6 +143,8 @@ function addStep(name,key,mode,config={}) {
   node.querySelector('small').textContent = mode + ' · v' + key.split('/')[1];
   node.querySelector('[name=node]').value = key;
   node.querySelector('.kind').value = config.kind || 'agent';
+  node.querySelector('.failure').value = config.failure || 'halt';
+  node.querySelector('.stop').value = config.stop || '';
   node.querySelector('.mapping').value = config.mapping || '';
   node.querySelector('.op').value = config.op || 'always';
   node.querySelector('.term').value = config.term || '';
@@ -210,8 +214,9 @@ document.querySelector('#importFlow').onchange = async event => {
     for (const step of data.steps) {
       if (!Number.isSafeInteger(step.agent) || !Number.isSafeInteger(step.version) ||
           typeof step.name !== 'string' || !['chat','private','shared'].includes(step.mode) ||
-          ![undefined,'agent','merge','retrieve'].includes(step.kind) ||
-          ![undefined,'always','contains','excludes'].includes(step.op) ||
+          ![undefined,'agent','merge','retrieve','supervisor'].includes(step.kind) ||
+          ![undefined,'always','contains','excludes','equals','starts'].includes(step.op) ||
+          ![undefined,'halt','skip'].includes(step.failure) || typeof (step.stop ?? '')!=='string' ||
           ![undefined,1,2,3].includes(step.repeat) || typeof (step.approval ?? false) !== 'boolean' ||
           typeof (step.mapping ?? '') !== 'string' || typeof (step.term ?? '') !== 'string' ||
           !Array.isArray(step.parents ?? []) ||
@@ -248,6 +253,25 @@ document.querySelector('#linear').onclick = () => {
   pick(null);
   changed();
 };
+document.querySelector('#team').onclick=()=>{
+  const members=[...document.querySelectorAll('.team-member')].map(select=>select.selectedOptions[0]);
+  if (members.some(m=>!m) || new Set(members.map(m=>m.value)).size!==3) {
+    notice.textContent='请选择三个不同的智能体，主管需使用普通对话模式。';
+    return;
+  }
+  if (list().length && !confirm('使用协作模板新建画布？当前未保存的编辑会丢失。')) return;
+  const [leader,a,b]=members.map(option=>{
+    const [agent,version]=option.value.split('/').map(Number);
+    return {agent,version,...option.dataset};
+  });
+  pick(null);
+  loadSteps([{...leader,kind:'supervisor',parents:[]},{...a,parents:[0]},{...b,parents:[0]},
+    {...leader,parents:[1,2],mapping:'根据两位执行者的结果回答原任务：{{input}}\\n执行者 A：{{2}}\\n执行者 B：{{3}}'}]);
+  builder.querySelector('[name=fid]')?.remove();
+  builder.querySelector('[name=revision]')?.remove();
+  nameInput.value=leader.name.slice(0,38)+' · 协作任务';
+  changed();
+};
 builder.oninput = event => {
   if (event.target.closest('.parents')) return;
   changed();
@@ -258,6 +282,7 @@ builder.onsubmit = event => {
     parents: node.querySelector('.routing').value === 'auto' ? null : parents(node).map(p => items.indexOf(p)),
     op: node.querySelector('.op').value, term: node.querySelector('.term').value,
     mapping: node.querySelector('.mapping').value, kind: node.querySelector('.kind').value,
+    failure: node.querySelector('.failure').value, stop: node.querySelector('.stop').disabled ? '' : node.querySelector('.stop').value,
     repeat: Number(node.querySelector('.repeat').value), approval: node.querySelector('.approval').checked
   }));
   if (!items.length || cyclic() || items.some(n => n.querySelector('.routing').value === 'custom' && !parents(n).length)) {

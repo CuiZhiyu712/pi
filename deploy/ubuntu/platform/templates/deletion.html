@@ -1,0 +1,13 @@
+{% from 'ui.html' import icon %}
+{% macro remove_button(base,kind,id,name,version) %}
+{% set label='智能体' if kind=='agents' else '工作流' %}
+<button type="button" class="soft" data-open="delete-{{id}}">{{icon('trash')}}删除{{label}}</button>
+<dialog id="delete-{{id}}" aria-labelledby="delete-title-{{id}}">
+<form class="delete-resource" method="post" action="{{base}}{{kind}}/{{id}}/delete">
+<h2 id="delete-title-{{id}}">删除{{label}}「{{name}}」？</h2>
+<input type="hidden" name="version" value="{{version}}">
+<p>{% if kind=='agents' %}将删除全部版本、草稿及相关数据授权。{% else %}将删除已保存的编排，未保存的修改也会丢失。节点使用的智能体会保留。{% endif %}此操作无法撤销。</p>
+<output role="alert"></output>
+<div class="row"><button type="button" class="soft" data-close autofocus>取消</button><button type="submit">确认删除</button></div>
+</form></dialog>
+{% endmacro %}

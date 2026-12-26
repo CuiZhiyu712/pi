@@ -5,14 +5,18 @@
   if (!header) return;
   const modules = {
     overview: ['空间概览','overview','studio catalog evaluations'],
-    home: ['私人工作台','','studio data runs'],
+    home: ['私人工作台','','memories studio data runs'],
+    memories: ['记忆中心','memories','home studio'],
+    rag_eval: ['RAG 检索评测','evaluations/rag','datasets data portal evaluations'],
+    run_metrics: ['工具与任务评测','runs/metrics','runs studio flows evaluations'],
     runs: ['运行中心','runs','home flows evaluations'],
+    market: ['模板市场','market','studio shares'],
     studio: ['智能体管理','agents','home flows datasets'],
     flows: ['工作流中心','flows','studio runs evaluations'],
     catalog: ['数据中心','catalog','datasets data evaluations'],
     datasets: ['结构化数据集','datasets','studio evaluations classification'],
     data: ['私人资料库','data','home portal'],
-    evaluations: ['评测中心','evaluations','datasets classification applications'],
+    evaluations: ['评测中心','evaluations','rag_eval run_metrics datasets classification applications'],
     classification: ['ML 分类评测','classification','catalog evaluations'],
     experiments: ['实验对比与复核',null,'evaluations datasets studio'],
     applications: ['应用发布','applications','studio evaluations runs'],
@@ -110,7 +114,7 @@
     if (key !== 'overview' && config.space === '1') {
       node('button','从零跑通售后分流',footer).onclick = () => render('overview');
     }
-    node('a','下载完整手册 · 52 问',footer).href = '/account/assets/guide.md';
+    node('a','下载完整手册与面试问答',footer).href = '/account/assets/guide.md';
     footer.lastElementChild.download = 'Agent模块使用与面试问答.md';
     dialog.scrollTop = 0;
   }
